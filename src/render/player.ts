@@ -1,0 +1,222 @@
+import * as THREE from 'three';
+import { BILLBOARD_Y } from './engine';
+import { toTexture } from './textures';
+
+interface FrameMeta { x: number; y: number; w: number; h: number; anchorX: number }
+interface AtlasMeta { width: number; height: number; frames: Record<string, FrameMeta> }
+
+export type PlayerMode = 'idle' | 'walk' | 'attack' | 'hit';
+
+const HEIGHT = 1.75; // hauteur monde d'une frame debout
+const REF_H = 161;
+const SCALE = HEIGHT / REF_H;
+
+function hexToHsv(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return rgbToHsv((n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [h, max ? d / max : 0, max];
+}
+function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+/** Recolore le sweat rouge de l'atlas vers la couleur cible. */
+function recolor(img: HTMLImageElement, target: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  if (target.toLowerCase() === '#c8282a') return c;
+  const data = ctx.getImageData(0, 0, c.width, c.height);
+  const d = data.data;
+  const [th, ts, tv] = hexToHsv(target);
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const [h, s, v] = rgbToHsv(d[i], d[i + 1], d[i + 2]);
+    if ((h < 18 || h > 342) && s > 0.5 && v > 0.22) {
+      const rel = v / 0.78; // luminosité relative au rouge de base
+      const nv = Math.min(1, tv * rel);
+      const ns = ts < 0.15 ? ts : Math.min(1, ts * (s / 0.8));
+      const [r, g, b] = hsvToRgb(th, ns, tv < 0.25 ? nv * 0.9 : nv);
+      d[i] = r; d[i + 1] = g; d[i + 2] = b;
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
+const RAINBOW = ['#e03030', '#e09020', '#d8d020', '#30c040', '#3070e0', '#8a40d8'];
+
+export class PlayerSprite {
+  root = new THREE.Group();
+  private bill = new THREE.Group();
+  private mesh: THREE.Mesh;
+  private mat: THREE.MeshBasicMaterial;
+  private meta!: AtlasMeta;
+  private img!: HTMLImageElement;
+  private variants = new Map<string, THREE.Texture>();
+  private hoodie = '#c8282a';
+  private rainbow: THREE.Texture[] = [];
+  private aura: THREE.Mesh;
+  private auraMat: THREE.MeshBasicMaterial;
+  private auraColor = 'none';
+  private t = 0;
+  private animT = 0;
+  private mode: PlayerMode = 'idle';
+  private modeT = 0;
+  private facing = { x: 0, y: -1 };
+  private lastHoriz = 1;
+  ready = false;
+
+  constructor() {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.translate(0.5, 0.5, 0);
+    this.mat = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.bill.rotation.y = Math.PI / 4;
+    this.bill.add(this.mesh);
+    this.root.add(this.bill);
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.38, 16),
+      new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.02;
+    this.root.add(shadow);
+    this.auraMat = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    this.aura = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 24), this.auraMat);
+    this.aura.rotation.x = -Math.PI / 2;
+    this.aura.position.y = 0.03;
+    this.aura.visible = false;
+    this.root.add(this.aura);
+  }
+
+  async load(): Promise<void> {
+    const base = import.meta.env.BASE_URL;
+    this.meta = await (await fetch(`${base}assets/player/atlas.json`)).json();
+    this.img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = rej;
+      i.src = `${base}assets/player/atlas.png`;
+    });
+    this.ready = true;
+    this.setHoodie(this.hoodie);
+    this.setFrame('front_0', false);
+  }
+
+  private variant(color: string): THREE.Texture {
+    let t = this.variants.get(color);
+    if (!t) {
+      t = toTexture(recolor(this.img, color));
+      this.variants.set(color, t);
+    }
+    return t;
+  }
+
+  setHoodie(color: string): void {
+    this.hoodie = color;
+    if (!this.ready) return;
+    if (color === 'rainbow') {
+      this.rainbow = RAINBOW.map((c) => this.variant(c));
+      this.mat.map = this.rainbow[0];
+    } else {
+      this.rainbow = [];
+      this.mat.map = this.variant(color);
+    }
+    this.mat.needsUpdate = true;
+  }
+
+  setAura(color: string): void {
+    this.auraColor = color;
+    this.aura.visible = color !== 'none';
+    if (color !== 'none') this.auraMat.color.set(color);
+  }
+
+  private setFrame(name: string, flip: boolean, bob = 0): void {
+    const f = this.meta.frames[name];
+    if (!f || !this.mat.map) return;
+    const tex = this.mat.map;
+    tex.repeat.set(f.w / this.meta.width, f.h / this.meta.height);
+    tex.offset.set(f.x / this.meta.width, 1 - (f.y + f.h) / this.meta.height);
+    const w = f.w * SCALE;
+    const h = f.h * SCALE * BILLBOARD_Y;
+    const s = flip ? -1 : 1;
+    this.mesh.scale.set(w * s, h, 1);
+    this.mesh.position.set(-f.anchorX * w * s, bob, 0);
+  }
+
+  play(mode: 'attack' | 'hit', dirX?: number): void {
+    this.mode = mode;
+    this.modeT = 0;
+    if (dirX) this.lastHoriz = dirX > 0 ? 1 : -1;
+  }
+
+  /** move : direction écran du déplacement (ou 0,0) */
+  update(dt: number, move: { x: number; y: number }): void {
+    if (!this.ready) return;
+    this.t += dt;
+    if (this.rainbow.length) {
+      const tex = this.rainbow[Math.floor(this.t * 6) % this.rainbow.length];
+      if (this.mat.map !== tex) {
+        this.mat.map = tex;
+        this.mat.needsUpdate = true;
+      }
+    }
+    if (this.auraColor !== 'none') {
+      this.auraMat.opacity = 0.45 + 0.25 * Math.sin(this.t * 4);
+      this.aura.scale.setScalar(1 + 0.08 * Math.sin(this.t * 4));
+    }
+    const moving = move.x !== 0 || move.y !== 0;
+    if (moving) {
+      this.facing = move;
+      if (Math.abs(move.x) > 0.3) this.lastHoriz = move.x > 0 ? 1 : -1;
+    }
+    if (this.mode === 'attack' || this.mode === 'hit') {
+      this.modeT += dt;
+      const dur = this.mode === 'attack' ? 0.3 : 0.45;
+      if (this.modeT >= dur) this.mode = 'idle';
+      else {
+        const i = Math.min(2, Math.floor((this.modeT / dur) * 3));
+        this.setFrame(`${this.mode}_${i}`, this.lastHoriz < 0);
+        return;
+      }
+    }
+    this.mode = moving ? 'walk' : 'idle';
+    if (moving) this.animT += dt;
+    const step = Math.floor(this.animT * 8);
+    const bob = moving ? Math.abs(Math.sin(this.animT * 12)) * 0.07 : 0;
+    const { x, y } = this.facing;
+    const ang = Math.atan2(y, x); // 0 = droite, PI/2 = haut
+    const sector = Math.round(ang / (Math.PI / 4)); // -4..4
+    switch (sector) {
+      case 2: this.setFrame('back_0', moving && step % 2 === 1, bob); break; // haut
+      case 1: this.setFrame(moving ? `back_side_${step % 4}` : 'back_side_0', false, bob); break;
+      case 3: this.setFrame(moving ? `back_side_${step % 4}` : 'back_side_0', true, bob); break;
+      case 0: this.setFrame(moving ? `side_f_${step % 2}` : 'side_f_0', false, bob); break;
+      case 4: case -4: this.setFrame(moving ? `side_f_${step % 2}` : 'side_f_0', true, bob); break;
+      case -1: this.setFrame('front_2', true, bob); break;
+      case -3: this.setFrame('front_2', false, bob); break;
+      default: this.setFrame(moving ? `front_${step % 2}` : 'front_0', false, bob); break; // bas
+    }
+  }
+}

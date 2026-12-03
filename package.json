@@ -1,0 +1,35 @@
+{
+  "name": "musee-de-l-humanite",
+  "version": "1.0.0",
+  "description": "Musée des Réussites de l’Humanité (2006–2046) — jeu web 3D isométrique (Nuit de l’Info 2026)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "atlas": "python3 tools/build_player_atlas.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nounours487/Musee-de-l-humanite.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Nounours487/Musee-de-l-humanite/issues"
+  },
+  "homepage": "https://github.com/Nounours487/Musee-de-l-humanite#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
