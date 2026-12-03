@@ -26,6 +26,8 @@ export interface SaveData {
   revealed: number[];
   /** Blocs dont les règles ont été présentées */
   introsSeen: number[];
+  /** Mode libre : à chaque porte, choisir entre relever le défi ou passer à la salle suivante */
+  freeMode: boolean;
 }
 
 function fresh(): SaveData {
@@ -46,6 +48,7 @@ function fresh(): SaveData {
     completed: false,
     revealed: [],
     introsSeen: [],
+    freeMode: false,
   };
 }
 

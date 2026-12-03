@@ -197,6 +197,14 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     onEnter: async () => {
       store.data.resume = { kind: 'room', index: store.data.checkpointRoom };
       store.save();
+      if (store.data.freeMode) {
+        const v = await game.ui.choice(`👹 ${def.name}`, `<i>${def.subtitle}</i><br><br>${def.lore}<br><br>🔓 <b>Mode libre</b> : combattre le gardien, ou passer directement à la suite (sans récompense) ?`, [
+          { label: 'Passer le gardien', value: 'skip' }, { label: 'Combattre !', value: 'fight', primary: true },
+        ], false);
+        if (v === 'skip') { over = true; await game.goTo({ kind: 'casino', boss: bossIndex }, 'front'); return; }
+        started = true;
+        return;
+      }
       await game.ui.alert(`👹 ${def.name}`, `<i>${def.subtitle}</i><br><br>${def.lore}<br><br><b>ZQSD</b> : se déplacer · <b>Flèches</b> : tirer<br>Vous avez ${maxHearts} cœurs. Évitez les projectiles !`, 'Combattre !');
       started = true;
     },

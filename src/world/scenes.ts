@@ -60,10 +60,11 @@ export function buildHub(game: GameApi): SceneHandle {
         ], true, 'cancel');
         if (v === 'resume') await game.goTo(store.data.resume, 'front');
         if (v === 'new') {
-          const keep = { owned: store.data.owned, equipped: store.data.equipped, ptc: 0 };
+          const keep = { owned: store.data.owned, equipped: store.data.equipped, freeMode: store.data.freeMode };
           store.reset();
           store.data.owned = keep.owned;
           store.data.equipped = keep.equipped;
+          store.data.freeMode = keep.freeMode;
           store.save();
           await game.goTo({ kind: 'room', index: 1 }, 'front');
         }
@@ -161,6 +162,14 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
   const tryExit = async () => {
     if (store.isCleared(index)) return goNext();
     const blocked = mech.blockedMessage?.(ctx);
+    if (store.data.freeMode && (blocked || mech.exitNeedsTrial(ctx))) {
+      const v = await game.ui.choice('🔓 Mode libre', `${blocked ? `${blocked}<br><br>` : `Épreuve de cette porte : <b>${mech.name}</b>.<br><br>Voulez-vous relever le défi, ou passer directement à la salle suivante ?`}${blocked ? 'Vous pouvez continuer à chercher (fermez cette fenêtre) ou passer directement à la salle suivante.' : ''}<br><span class="muted">Passer ne rapporte pas de PTC.</span>`, [
+        { label: 'Passer à la salle suivante', value: 'skip' },
+        ...(blocked ? [] : [{ label: 'Relever le défi', value: 'trial', primary: true }]),
+      ], true, 'cancel');
+      if (v === 'cancel') return;
+      if (v === 'skip') { store.markCleared(index); refreshDoors(); return goNext(); }
+    }
     if (blocked) { audio.sfx('fail'); await game.ui.alert('🔒 Porte verrouillée', blocked); return; }
     if (!mech.exitNeedsTrial(ctx)) { store.markCleared(index); return goNext(); }
     if (store.itemCount('skip') > 0) {
@@ -247,6 +256,7 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
       return `<div class="hud-left"><b>Salle ${index} / ${TOTAL_ROOMS} · ${room.year}</b><br>
         <span class="muted">Aile ${room.block + 1} · ${mech.name} · Salle ${room.roomInBlock + 1}/${roomsOfBlock(room.block).length} · 🚩 checkpoint salle ${checkpointOf(index)}</span>
         ${info ? `<br><span>${info}</span>` : ''}
+        ${store.data.freeMode ? '<br><span class="small">🔓 Mode libre (Échap pour le désactiver)</span>' : ''}
         <br><span class="muted small">Réussites inspectées : ${ctx.achievements.filter((a) => store.isInspected(a.id)).length} / 5</span></div>${walletHud(store)}`;
     },
   };

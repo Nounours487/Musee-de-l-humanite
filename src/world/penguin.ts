@@ -99,6 +99,7 @@ export const TOPICS: { label: string; pages: string[] }[] = [
   { label: '🚩 Les checkpoints', pages: [
     "La première salle de chaque aile est un <b>checkpoint</b>. Si vous ratez une épreuve ou tombez face à un gardien, vous revenez au début de l'aile.",
     "Prenez votre temps : il n'y a aucun chronomètre. Votre progression est sauvegardée automatiquement.",
+    "Envie de simplement visiter ? Activez le <b>mode libre</b> dans le menu (<b>Échap</b>) : à chaque porte, vous choisirez entre relever le défi ou passer à la salle suivante. Même les gardiens peuvent être évités !",
   ] },
   { label: '👹 Les gardiens', pages: [
     "Quatre gardiens veulent effacer vos souvenirs. Ils vous attendent dans des arènes après les salles <b>10, 20, 30 et 41</b>.",

@@ -30,6 +30,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 - **41 salles, une par année de 2006 à 2046**, 5 réussites chacune (205 au total, importées du PDF). Le numéro de salle et l'année sont affichés en haut à gauche.
 - **8 ailes**, chacune avec sa mécanique ; la première salle de chaque aile est un **checkpoint** où le pingouin explique la nouvelle règle. Un échec renvoie au checkpoint.
 - **4 gardiens** (arène séparée, combat façon *The Binding of Isaac*, une phase) après les salles 10, 20, 30 et 41, puis **casino** et **boutique**.
+- **Mode libre** (menu Échap, désactivé par défaut) : à chaque porte, choisir entre relever le défi ou passer à la salle suivante ; les gardiens peuvent aussi être passés (sans récompense).
 - **PTC (Pleutre-Coins)** : +1 par réussite inspectée (la première fois), +5 par porte franchie, une récompense par boss, et le casino.
 
 ### Les 8 ailes (modifiables dans `BLOCKS`, `src/data/progression.ts`)

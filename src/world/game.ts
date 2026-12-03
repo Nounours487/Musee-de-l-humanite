@@ -169,12 +169,19 @@ export class Game implements GameApi {
   private async menu(): Promise<void> {
     this.busy = true;
     const inRoom = this.scene && !this.scene.combat;
-    const v = await this.ui.choice('⏸️ Pause', CONTROLS_HTML, [
+    const free = this.store.data.freeMode;
+    const v = await this.ui.choice('⏸️ Pause', `${CONTROLS_HTML}<p><b>Mode libre</b> : ${free ? '✅ activé' : '❌ désactivé'}<br><span class="muted">Activé, chaque porte vous laisse choisir : relever le défi ou passer directement à la salle suivante (sans récompense).</span></p>`, [
       { label: 'Réinitialiser la partie', value: 'reset' },
+      { label: free ? 'Désactiver le mode libre' : 'Activer le mode libre', value: 'free' },
       ...(inRoom ? [{ label: 'Retour au Hall', value: 'hub' }] : []),
       { label: 'Reprendre', value: 'resume', primary: true },
     ], true, 'resume');
     if (v === 'hub') await this.goTo({ kind: 'hub' });
+    if (v === 'free') {
+      this.store.data.freeMode = !free;
+      this.store.save();
+      this.ui.toast(this.store.data.freeMode ? '🔓 Mode libre activé : les défis deviennent facultatifs' : '🔒 Mode libre désactivé', 'good');
+    }
     if (v === 'reset') {
       const ok = await this.ui.choice('Réinitialiser ?', 'Toute la progression, les PTC et les cosmétiques seront effacés.', [
         { label: 'Annuler', value: false }, { label: 'Tout effacer', value: true, primary: true }], true, false);
