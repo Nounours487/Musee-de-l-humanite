@@ -1,30 +1,26 @@
 # Guide d'intégration du contenu
 
-## 1. Réussites (200)
-Fichier : `src/data/achievements.ts`. Remplacer la valeur de `ACHIEVEMENTS` par la liste réelle,
-**dans l'ordre des salles** : les entrées 1 à 5 vont en salle 1, 6 à 10 en salle 2, etc.
-
-```ts
-{
-  id: 'a-001',
-  title: 'Premier smartphone tactile',
-  shortName: 'Smartphone',      // mot utilisé pour l'anagramme
-  year: 2007,
-  category: 'Numérique',        // Santé | Espace | Climat | Numérique | Énergie | Transport | Société | Science
-  description: '…',
-  image: 'assets/achievements/a-001.webp',   // optionnel
-  quiz: { question: '…', choices: ['A', 'B', 'C', 'D'], answer: 2 },  // optionnel
-}
+## 1. Réussites (205)
+Source : le PDF des réussites. Régénération :
+```bash
+pip install pymupdf pillow
+python3 tools/import_pdf.py chemin/vers/reussites.pdf
 ```
-- **Images** : à déposer dans `public/assets/achievements/`. Sans image, un visuel placeholder est généré.
-- **Quiz** : sans champ `quiz`, une question est générée automatiquement (année, domaine…).
-- **Intrus** : l'événement fictif de chaque salle est généré dans `makeFakeEvent` ; on peut le remplacer par une liste écrite à la main.
-- **Noms des salles** : tableau `THEMES` dans `src/data/rooms.ts`.
+Le script écrit `src/data/achievements.data.json` (id `a-<année>-<n>`, titre, description, mot d'anagramme `shortName`,
+catégorie, image) et les images dans `public/assets/achievements/`. Les corrections (titres collés au texte, textes manquants,
+2013 complétée) et les titres 2027–2046 (le PDF n'a pas de texte pour ces années) sont écrits dans le script.
+On peut aussi éditer le JSON à la main. Champ optionnel `quiz: { question, choices, answer }` pour une question dédiée.
+- **Trouver l'erreur** : faux souvenirs 2021–2025 dans `FAKES` (`src/data/achievements.ts`).
 
 ## 2. Boss
-Fichier : `src/data/bosses.ts`. Pour chaque boss : `name`, `hp`, `speed`, `patterns`
-(`radial`, `aimed`, `spiral`, `charge`, `rain`), `attackDelay`, `rewardPtc`, `unlockCosmetic`
-et `sprite: 'assets/bosses/boss-1.png'` (image à fond transparent déposée dans `public/assets/bosses/`).
+Fichier : `src/data/bosses.ts` : `name`, `lore`, `hp`, `speed`, `patterns` (`radial`, `aimed`, `spiral`, `charge`, `rain`),
+`attackDelay`, `rewardPtc`, `unlockCosmetic`, `facing` (sens du personnage sur les images), `arena`
+(`surveillance`, `estrade`, `cyber`, `armurerie` : décors dans `src/boss/arenaDecor.ts`).
+Sprites : 4 poses par boss dans `docs/references/bosses/<boss>_{repos,attaque1,attaque2,touche}.jpg`,
+converties (fond retiré) par `python3 tools/build_sprites.py` vers `public/assets/bosses/`.
+
+## Pingouin
+`src/world/penguin.ts` : les 10 sujets du Hall (`TOPICS`) et les explications de chaque aile (`MECHANIC_INTRO`).
 
 ## 3. Casino
 1. Créer `src/casino/monJeu.ts` qui exporte un objet `CasinoGame` (voir `slotMachine.ts`).
@@ -36,7 +32,7 @@ Un jeu reçoit `{ store, ui }` : `store.spendPtc(n)`, `store.data.ptc += gain; s
 - Cosmétiques : `src/data/cosmetics.ts` (sweat recoloré ou aura ; déblocage gratuit, en PTC ou par un boss).
 
 ## 5. Ordre des mécaniques
-`MECHANIC_ORDER` dans `src/data/progression.ts`. Pour ajouter une mécanique : créer un fichier dans `src/mechanics/`
+`BLOCKS` dans `src/data/progression.ts` (mécanique + nombre de salles de chaque aile ; boss : `BOSS_AFTER`). Pour ajouter une mécanique : créer un fichier dans `src/mechanics/`
 qui implémente l'interface `Mechanic` (`types.ts`), puis l'enregistrer dans `registry.ts`.
 
 ## 6. Personnage

@@ -38,17 +38,12 @@ export class Game implements GameApi {
   async start(): Promise<void> {
     await this.player.load();
     this.applyCosmetics();
-    await this.goTo({ kind: 'hub' }, undefined, false);
     const kick = () => { audio.startMusic(); window.removeEventListener('keydown', kick); window.removeEventListener('click', kick); };
     window.addEventListener('keydown', kick);
     window.addEventListener('click', kick);
     this.engine.renderer.setAnimationLoop(() => this.frame());
-    if (!this.store.hasProgress()) {
-      void this.ui.alert('Musée des Réussites de l’Humanité',
-        `<p>Bienvenue, visiteur ! Que s'est-il passé entre <b>2006</b> et <b>2046</b> ? Vos souvenirs du futur commencent déjà à s'effacer…</p>
-         <p>Traversez les <b>40 salles</b> du musée, inspectez les <b>200 réussites</b>, relevez les épreuves des portes et affrontez les gardiens.</p>${CONTROLS_HTML}
-         <p class="muted">L'armoire du hall sert de vestiaire. La grande porte mène au musée.</p>`, 'Entrer dans le musée');
-    }
+    // L'accueil est assuré par le pingouin (onEnter du Hall).
+    await this.goTo({ kind: 'hub' }, undefined, false);
   }
 
   applyCosmetics(): void {
@@ -98,7 +93,7 @@ export class Game implements GameApi {
     this.store.data.resume = { kind: 'room', index: 1 };
     this.store.save();
     await this.ui.alert('🏛️ Le musée est sauvé !',
-      `<p>Vous avez traversé les 40 salles et vaincu les 4 gardiens. Les souvenirs de 2006–2046 sont préservés pour les générations futures.</p>
+      `<p>Vous avez traversé les 41 salles et vaincu les 4 gardiens. Les souvenirs de 2006–2046 sont préservés pour les générations futures.</p>
        <p>Merci d'avoir visité le <b>Musée des Réussites de l'Humanité</b> !</p><p class="muted">Vos cosmétiques et vos PTC sont conservés.</p>`, 'Retour au Hall');
   }
 

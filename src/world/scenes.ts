@@ -79,7 +79,7 @@ export function buildHub(game: GameApi): SceneHandle {
       if (!store.data.introsSeen.includes(-1)) {
         store.data.introsSeen.push(-1);
         store.save();
-        await penguinSay(game.ui, ['Bonjour, visiteur ! Je suis <b>Kernel</b>, le pingouin guide du Musée des Réussites de l\'Humanité.', 'Approchez-vous de moi et appuyez sur <b>E</b> pour discuter : je connais 10 sujets passionnants. Quand vous serez prêt, la <b>grande porte</b> du fond lance la visite !']);
+        await penguinSay(game.ui, ['Bonjour, visiteur ! Je suis <b>Kernel</b>, le pingouin guide du Musée des Réussites de l\'Humanité.', 'Que s\'est-il passé entre <b>2006</b> et <b>2046</b> ? Vos souvenirs du futur commencent à s\'effacer… Traversez les <b>41 salles</b>, une par année, inspectez les <b>205 réussites</b> et affrontez les gardiens !', '<b>Z Q S D</b> pour marcher, <b>E</b> pour inspecter et interagir, <b>flèches</b> pour tirer contre les gardiens, <b>Échap</b> pour le menu.', 'Approchez-vous de moi et appuyez sur <b>E</b> pour discuter : je connais 10 sujets passionnants. Quand vous serez prêt, la <b>grande porte</b> du fond lance la visite !']);
       }
     },
     hud: () => `<div class="hud-left"><b>Hall d'entrée</b><br><span class="muted">Musée des Réussites de l'Humanité · 2006–2046</span></div>${walletHud(store)}`,

@@ -1,7 +1,7 @@
 # 🏛️ Musée des Réussites de l'Humanité (2006–2046)
 
 Jeu web en **3D isométrique** (Three.js) réalisé pour la **Nuit de l'Info 2026**.
-Vos souvenirs du futur s'effacent : traversez les 40 salles du musée, inspectez les 200 réussites de l'Humanité, relevez les épreuves des portes et battez les gardiens.
+Vos souvenirs du futur s'effacent : traversez les 41 salles du musée (une par année), inspectez les 205 réussites de l'Humanité, relevez les épreuves des portes et battez les gardiens.
 
 ## Lancer le jeu
 
@@ -26,34 +26,45 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 
 ## Déroulement
 
-- **Hall (Hub)** : point d'apparition. Armoire = **vestiaire** (cosmétiques), grande porte = lancer/reprendre la visite, petite porte = mémo des commandes.
-- **40 salles**, 5 réussites chacune, regroupées en **8 ailes de 5 salles**. Chaque aile a sa mécanique et commence par un **checkpoint**. Un échec renvoie au dernier checkpoint.
-- **Boss toutes les 10 salles** (arène séparée, combat façon *The Binding of Isaac*, une seule phase), puis **casino** et **boutique**.
+- **Hall (Hub)** : point d'apparition. **Kernel, le pingouin** (mascotte KPS) accueille le joueur et répond sur 10 sujets. Armoire = **vestiaire**, grande porte = lancer/reprendre la visite, petite porte = mémo des commandes.
+- **41 salles, une par année de 2006 à 2046**, 5 réussites chacune (205 au total, importées du PDF). Le numéro de salle et l'année sont affichés en haut à gauche.
+- **8 ailes**, chacune avec sa mécanique ; la première salle de chaque aile est un **checkpoint** où le pingouin explique la nouvelle règle. Un échec renvoie au checkpoint.
+- **4 gardiens** (arène séparée, combat façon *The Binding of Isaac*, une phase) après les salles 10, 20, 30 et 41, puis **casino** et **boutique**.
 - **PTC (Pleutre-Coins)** : +1 par réussite inspectée (la première fois), +5 par porte franchie, une récompense par boss, et le casino.
 
-### Les 8 mécaniques (ordre modifiable dans `src/data/progression.ts`)
-1. **Deckbuilder** : les réussites inspectées deviennent des cartes, duel contre « La Porte » (combos par domaine et par décennie).
-2. **Intrus** : trouver l'événement qui n'a jamais eu lieu.
-3. **Quiz** sur une réussite de la salle.
-4. **Memory** des réussites de la salle.
-5. **Datation rétroactive** : retrouver l'année d'une réussite déjà croisée (curseur, ±1 an).
-6. **Exploration & Collecte** : 1 carte cachée par salle, les 5 cartes ouvrent la dernière porte.
-7. **Anagramme** du nom d'une réussite (3 essais).
-8. **Simon** sur les 5 réussites de la salle, avec des notes, séquence de 4 à 8.
+### Les 8 ailes (modifiables dans `BLOCKS`, `src/data/progression.ts`)
+| Salles | Années | Mécanique |
+|---|---|---|
+| 1–5 | 2006–2010 | **Quiz** (description → réussite, réussite exposée, domaine) |
+| 6–10 | 2011–2015 | **Memory** des réussites de la salle |
+| 11–15 | 2016–2020 | **Anagramme** d'un mot-clé (3 essais) |
+| 16–20 | 2021–2025 | **Trouver l'erreur** : désigner le faux souvenir |
+| 21–25 | 2026–2030 | **Trouver les cartes** : 1 carte cachée par salle, les 5 ouvrent la dernière porte |
+| 26–30 | 2031–2035 | **Simon** sur les 5 réussites, avec des sons, séquence croissante |
+| 31–35 | 2036–2040 | **Guess the Year** : dater une réussite déjà croisée (curseur, ±1 an) |
+| 36–41 | 2041–2046 | **Deckbuilder** contre « La Porte » : les réussites inspectées deviennent des cartes |
+
+### Les gardiens
+| Après la salle | Boss | Arène |
+|---|---|---|
+| 10 | Edward Snowden (60 PV) | serveurs, écrans de surveillance |
+| 20 | Donald Trump (90 PV) | estrade dorée, tapis rouge, médias |
+| 30 | Le Hacker (120 PV) | terminaux, néons |
+| 41 | Le Robot Chevalier (160 PV) | armurerie futuriste |
 
 ## Architecture
 
 ```
 src/
   core/       input (ZQSD), state (sauvegarde localStorage), audio WebAudio, rng déterministe
-  data/       achievements (placeholder), rooms, progression, bosses, shopItems, cosmetics
+  data/       achievements (+ achievements.data.json importé du PDF), rooms, progression, bosses, shopItems, cosmetics
   render/     engine (caméra iso, rendu pixel), roomBuilder (murs, portes, bancs…), player (sprite), textures
-  world/      game (boucle, scènes), scenes (Hub, salle, casino, boutique)
+  world/      game (boucle, scènes), scenes (Hub, salle, casino, boutique), penguin (mascotte + dialogues)
   mechanics/  une mécanique par fichier + registry.ts
-  boss/       arène de boss
+  boss/       combat de boss + décors d'arène
   casino/     interface CasinoGame + registry (emplacements prêts à brancher)
   ui/         fenêtres, vestiaire, boutique, fiche de réussite
-tools/        build_player_atlas.py (découpe des planches du personnage)
+tools/        import_pdf.py (réussites + images), build_sprites.py (boss, pingouin), build_player_atlas.py
 docs/         images de référence + INTEGRATION.md
 ```
 
