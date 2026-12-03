@@ -15,6 +15,7 @@ import {
 import { achievementImage } from '../render/textures';
 import { CONTROLS_HTML, exhibitPanel, shopPanel, wardrobePanel } from '../ui/panels';
 import { walletHud } from './hudCommon';
+import { MECHANIC_INTRO, penguinMesh, penguinSay, penguinTalk } from './penguin';
 import type { GameApi, Interactable, SceneHandle } from './types';
 
 const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
@@ -40,8 +41,13 @@ export function buildHub(game: GameApi): SceneHandle {
   g.add(arm.mesh);
   colliders.push(arm.box);
 
+  const peng = penguinMesh(-0.8, 2.3);
+  g.add(peng.group);
+  colliders.push({ minX: -1.1, maxX: -0.5, minZ: 2.0, maxZ: 2.6 });
+
   const store = game.store;
   const interactables: Interactable[] = [
+    { pos: V(-0.8, 2.3), radius: 1.4, label: 'E : Parler au pingouin', action: () => penguinTalk(game.ui) },
     { pos: V(-HALF + 1.4, -0.9), radius: 1.5, label: 'E : Ouvrir le vestiaire', action: () => wardrobePanel(game.ui, store, () => game.applyCosmetics()) },
     {
       pos: BACK_DOOR_POS, radius: 1.6,
@@ -63,12 +69,19 @@ export function buildHub(game: GameApi): SceneHandle {
         }
       },
     },
-    { pos: V(-HALF + 0.8, SMALL_DOOR_Z), radius: 1.3, label: 'E : Porte du personnel', action: () => game.ui.alert('Porte du personnel', `<p>« Réservé au personnel du musée ». Un mot est punaisé :</p>${CONTROLS_HTML}<p class="muted">Vos souvenirs du futur s'effacent… Retrouvez les 200 réussites de l'Humanité (2006–2046) !</p>`) },
+    { pos: V(-HALF + 0.8, SMALL_DOOR_Z), radius: 1.3, label: 'E : Porte du personnel', action: () => game.ui.alert('Porte du personnel', `<p>« Réservé au personnel du musée ». Un mot est punaisé :</p>${CONTROLS_HTML}<p class="muted">Vos souvenirs du futur s'effacent… Retrouvez les 205 réussites de l'Humanité (2006–2046) !</p>`) },
   ];
   return {
     group: g, colliders, interactables,
     spawn: V(0.8, 1.4), spawnFacing: { x: 0, y: -1 },
-    update: (_dt, t) => shell.update(t),
+    update: (_dt, t) => { shell.update(t); peng.update(t); },
+    onEnter: async () => {
+      if (!store.data.introsSeen.includes(-1)) {
+        store.data.introsSeen.push(-1);
+        store.save();
+        await penguinSay(game.ui, ['Bonjour, visiteur ! Je suis <b>Kernel</b>, le pingouin guide du Musée des Réussites de l\'Humanité.', 'Approchez-vous de moi et appuyez sur <b>E</b> pour discuter : je connais 10 sujets passionnants. Quand vous serez prêt, la <b>grande porte</b> du fond lance la visite !']);
+      }
+    },
     hud: () => `<div class="hud-left"><b>Hall d'entrée</b><br><span class="muted">Musée des Réussites de l'Humanité · 2006–2046</span></div>${walletHud(store)}`,
   };
 }
@@ -169,6 +182,12 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
   };
 
   const isBlockStart = isCheckpoint(index);
+  const peng = isBlockStart ? penguinMesh(-1.4, 3.0) : null;
+  if (peng) { g.add(peng.group); colliders.push({ minX: -1.7, maxX: -1.1, minZ: 2.7, maxZ: 3.3 }); }
+  const blockIntro = () => penguinSay(game.ui, [
+    ...MECHANIC_INTRO[mech.id],
+    '<span class="muted">Chaque réussite inspectée rapporte des PTC la première fois. Revenez me parler (E) si besoin !</span>',
+  ], `Aile ${room.block + 1} : ${mech.name}`);
   const goBack = async () => {
     if (isBlockStart) {
       const ok = await game.ui.choice('Retour au Hall', 'Retourner au hall d’entrée ? Votre progression est sauvegardée.', [
@@ -189,12 +208,13 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
     { pos: BACK_DOOR_POS, radius: 1.5, label: () => (exitOpen() ? 'E : Salle suivante' : 'E : Ouvrir la porte (épreuve)'), action: tryExit },
     { pos: FRONT_DOOR_POS, radius: 1.5, label: () => (isBlockStart ? 'E : Retour au Hall' : 'E : Salle précédente'), action: goBack },
   ];
+  if (peng) interactables.push({ pos: V(-1.4, 3.0), radius: 1.3, label: 'E : Parler au pingouin', action: blockIntro });
 
   return {
     group: g, colliders, interactables,
     spawn: from === 'front' ? SPAWN_FRONT.clone() : SPAWN_BACK.clone(),
     spawnFacing: from === 'front' ? { x: 0.5, y: 0.8 } : { x: -0.5, y: -0.8 },
-    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); void dt; },
+    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); peng?.update(t); void dt; },
     onKey: (code) => {
       if (code === 'KeyT' && mech.id === 'collecte') {
         if (store.data.cards.includes(index)) { game.ui.toast('Carte déjà trouvée ici.'); return; }
@@ -219,13 +239,13 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
       if (!store.data.introsSeen.includes(block)) {
         store.data.introsSeen.push(block);
         store.save();
-        await game.ui.alert(`Aile ${block + 1} : ${mech.name}`, `<p>Salles ${roomsOfBlock(block)[0]} à ${roomsOfBlock(block)[4]}.</p><p>${mech.rules}</p><p class="muted">Inspectez les réussites (E) : chacune rapporte des PTC la première fois.</p>`, 'Compris !');
+        await blockIntro();
       }
     },
     hud: () => {
       const info = mech.hudInfo?.(ctx);
-      return `<div class="hud-left"><b>Salle ${index} / ${TOTAL_ROOMS}</b> — ${room.theme}<br>
-        <span class="muted">Aile ${room.block + 1} · ${mech.name} · Salle ${room.roomInBlock + 1}/5 · 🚩 checkpoint salle ${checkpointOf(index)}</span>
+      return `<div class="hud-left"><b>Salle ${index} / ${TOTAL_ROOMS} · ${room.year}</b><br>
+        <span class="muted">Aile ${room.block + 1} · ${mech.name} · Salle ${room.roomInBlock + 1}/${roomsOfBlock(room.block).length} · 🚩 checkpoint salle ${checkpointOf(index)}</span>
         ${info ? `<br><span>${info}</span>` : ''}
         <br><span class="muted small">Réussites inspectées : ${ctx.achievements.filter((a) => store.isInspected(a.id)).length} / 5</span></div>${walletHud(store)}`;
     },

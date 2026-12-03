@@ -8,12 +8,11 @@ import type { QuizQuestion } from '../data/types';
 function generate(ctx: MechanicContext): QuizQuestion {
   const a = pick(ctx.achievements);
   if (a.quiz) return a.quiz;
-  const kind = pick(['year', 'category', 'which'] as const);
-  if (kind === 'year') {
-    const years = new Set<number>([a.year]);
-    while (years.size < 4) years.add(Math.max(2006, Math.min(2046, a.year + Math.round((Math.random() - 0.5) * 12))));
-    const choices = shuffle([...years]).map(String);
-    return { question: `En quelle année est apparue la réussite « ${a.title} » ?`, choices, answer: choices.indexOf(String(a.year)) };
+  const kind = pick(['desc', 'desc', 'desc', 'which', 'category'] as const);
+  if (kind === 'desc' && a.description) {
+    const others = shuffle(ctx.achievements.filter((x) => x.id !== a.id)).slice(0, 3).map((x) => x.title);
+    const choices = shuffle([a.title, ...others]);
+    return { question: `À quelle réussite correspond cette description ?\n« ${a.description} »`, choices, answer: choices.indexOf(a.title) };
   }
   if (kind === 'category') {
     const choices = shuffle([a.category, ...shuffle(CATEGORIES.filter((c) => c !== a.category)).slice(0, 3)]);

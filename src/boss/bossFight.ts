@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { BOSSES } from '../data/bosses';
 import { COSMETICS } from '../data/cosmetics';
-import type { BossDef, BossPattern } from '../data/types';
-import { BILLBOARD_Y, screenToWorld } from '../render/engine';
+import type { BossDef, BossPattern, BossPose } from '../data/types';
+import { BILLBOARD_Y, SCREEN_RIGHT, screenToWorld } from '../render/engine';
+import { ARENA_WALLS, buildArenaDecor } from './arenaDecor';
 import { buildShell, HALF } from '../render/roomBuilder';
 import { toTexture } from '../render/textures';
 import { walletHud } from '../world/hudCommon';
@@ -14,14 +15,30 @@ interface Bullet { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; friendly:
 const ARENA = HALF - 0.5;
 const BASE_HEARTS = 5;
 
-/** Visuel placeholder du boss (remplacé par `sprite` quand les vrais boss seront fournis). */
-function bossTexture(def: BossDef): THREE.Texture {
+const POSES: BossPose[] = ['repos', 'attaque1', 'attaque2', 'touche'];
+
+/** Textures des 4 poses (ou visuel placeholder si le boss n'a pas de sprite). */
+function bossTextures(def: BossDef): { tex: Record<BossPose, THREE.Texture>; aspect: Record<BossPose, number> } {
+  const tex = {} as Record<BossPose, THREE.Texture>;
+  const aspect = { repos: 0.9, attaque1: 0.95, attaque2: 1.05, touche: 0.95 } as Record<BossPose, number>;
   if (def.sprite) {
-    const tex = new THREE.TextureLoader().load(import.meta.env.BASE_URL + def.sprite);
-    tex.magFilter = THREE.NearestFilter;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+    const loader = new THREE.TextureLoader();
+    for (const p of POSES) {
+      const t = loader.load(import.meta.env.BASE_URL + `assets/bosses/${def.sprite}_${p}.png`, (tx) => {
+        const img = tx.image as HTMLImageElement;
+        aspect[p] = img.width / img.height;
+      });
+      t.colorSpace = THREE.SRGBColorSpace;
+      tex[p] = t;
+    }
+    return { tex, aspect };
   }
+  const t = placeholderTexture(def);
+  for (const p of POSES) { tex[p] = t; aspect[p] = 1; }
+  return { tex, aspect };
+}
+
+function placeholderTexture(def: BossDef): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 64;
@@ -30,28 +47,22 @@ function bossTexture(def: BossDef): THREE.Texture {
   ctx.beginPath();
   ctx.arc(32, 26, 22, Math.PI, 0);
   ctx.lineTo(54, 58);
-  for (let i = 0; i < 5; i++) ctx.lineTo(54 - (i + 0.5) * 8.8, i % 2 ? 58 : 50);
   ctx.lineTo(10, 58);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.25)';
-  ctx.fillRect(16, 10, 6, 14);
   ctx.fillStyle = '#111';
   ctx.fillRect(20, 22, 8, 10);
   ctx.fillRect(36, 22, 8, 10);
-  ctx.fillStyle = '#ff3a3a';
-  ctx.fillRect(23, 26, 3, 3);
-  ctx.fillRect(39, 26, 3, 3);
-  ctx.fillStyle = '#111';
-  ctx.fillRect(24, 40, 16, 4);
   return toTexture(c);
 }
 
 export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
   const def = BOSSES[bossIndex];
   const store = game.store;
-  const shell = buildShell({ leftColor: '#3a2a3a', rightColor: '#4a1a22' });
+  const [lw, rw] = ARENA_WALLS[def.arena];
+  const shell = buildShell({ leftColor: lw, rightColor: rw });
   const g = shell.group;
+  const decor = buildArenaDecor(g, def.arena);
   const red = new THREE.PointLight(def.color, 8, 14);
   red.position.set(0, 3, 0);
   g.add(red);
@@ -60,10 +71,17 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
   const bossGroup = new THREE.Group();
   const bill = new THREE.Group();
   bill.rotation.y = Math.PI / 4;
-  const bossMat = new THREE.MeshBasicMaterial({ map: bossTexture(def), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
-  const size = 2.6;
-  const bossMesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size * BILLBOARD_Y), bossMat);
-  bossMesh.position.y = (size * BILLBOARD_Y) / 2 + 0.2;
+  const frames = bossTextures(def);
+  const bossMat = new THREE.MeshBasicMaterial({ map: frames.tex.repos, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+  const size = 3.0 + bossIndex * 0.25; // hauteur du sprite
+  const bossMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, BILLBOARD_Y), bossMat);
+  bossMesh.scale.set(size, size, 1);
+  bossMesh.position.y = (size * BILLBOARD_Y) / 2 + 0.05;
+  let pose: BossPose = 'repos';
+  let poseTime = 0;
+  let pending: BossPattern | null = null;
+  let windup = 0;
+  const setPose = (p: BossPose, dur: number) => { pose = p; poseTime = dur; };
   bill.add(bossMesh);
   bossGroup.add(bill);
   const bshadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.4, depthWrite: false }));
@@ -179,11 +197,12 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     onEnter: async () => {
       store.data.resume = { kind: 'room', index: store.data.checkpointRoom };
       store.save();
-      await game.ui.alert(`👹 ${def.name}`, `<i>${def.subtitle}</i><br><br><b>ZQSD</b> : se déplacer · <b>Flèches</b> : tirer<br>Vous avez ${maxHearts} cœurs. Évitez les projectiles !`, 'Combattre !');
+      await game.ui.alert(`👹 ${def.name}`, `<i>${def.subtitle}</i><br><br>${def.lore}<br><br><b>ZQSD</b> : se déplacer · <b>Flèches</b> : tirer<br>Vous avez ${maxHearts} cœurs. Évitez les projectiles !`, 'Combattre !');
       started = true;
     },
     update(dt, t) {
       shell.update(t);
+      decor(t);
       if (!started || over) return;
       invuln = Math.max(0, invuln - dt);
       fireCd -= dt;
@@ -211,11 +230,28 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       bill.position.y = Math.sin(t * 2.5) * 0.15;
       // attaques
       attackCd -= dt;
-      if (attackCd <= 0) {
-        attack(def.patterns[patternIdx % def.patterns.length]);
+      if (attackCd <= 0 && !pending) {
+        pending = def.patterns[patternIdx % def.patterns.length];
         patternIdx += 1 + (Math.random() < 0.3 ? 1 : 0);
-        attackCd = def.attackDelay;
+        windup = 0.4;
+        setPose('attaque1', 0.4);
       }
+      if (pending) {
+        windup -= dt;
+        if (windup <= 0) {
+          attack(pending);
+          pending = null;
+          attackCd = def.attackDelay;
+          setPose('attaque2', 0.45);
+        }
+      }
+      // pose et orientation du sprite
+      poseTime -= dt;
+      if (poseTime <= 0 && !pending) pose = 'repos';
+      bossMat.map = frames.tex[pose];
+      const playerOnRight = game.playerPos.clone().sub(bp).dot(SCREEN_RIGHT) > 0;
+      const flip = (def.facing === 'right') !== playerOnRight ? -1 : 1;
+      bossMesh.scale.x = size * frames.aspect[pose] * flip;
       if (spiral > 0) {
         spiral -= dt;
         spiralAngle += dt * 7;
@@ -230,10 +266,11 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         b.life -= dt;
         const p = b.mesh.position;
         let dead = b.life <= 0 || Math.abs(p.x) > HALF || Math.abs(p.z) > HALF;
-        if (!dead && b.friendly && Math.hypot(p.x - bp.x, p.z - bp.z) < 1.0) {
+        if (!dead && b.friendly && Math.hypot(p.x - bp.x, p.z - bp.z) < 1.1) {
           dead = true;
           bossHp -= 1;
           flash = 0.08;
+          if (!pending && pose !== 'attaque2') setPose('touche', 0.18);
           audio.sfx('bossHit');
           if (bossHp <= 0) { void win(); return; }
         }

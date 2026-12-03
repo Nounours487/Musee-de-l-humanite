@@ -53,10 +53,17 @@ export function cardText(c: Card): string {
 /** Deck = cartes de base + réussites inspectées dans les salles du bloc déjà atteintes. */
 export function buildDeck(ctx: MechanicContext): Card[] {
   const deck: Card[] = [basic('Souvenir flou', 5, 0), basic('Souvenir flou', 5, 0), basic('Souvenir flou', 5, 0), basic('Garde', 0, 5), basic('Garde', 0, 5)];
+  const first = roomsOfBlock(ctx.room.block)[0];
   for (const r of roomsOfBlock(ctx.room.block)) {
     if (r > ctx.room.index) break;
     for (const id of getRoom(r).achievementIds) if (ctx.store.isInspected(id)) deck.push(cardFromAchievement(getAchievement(id)));
   }
+  // Souvenirs du reste du musée : les 8 dernières réussites inspectées avant l'aile.
+  const earlier: string[] = [];
+  for (let r = first - 1; r >= 1 && earlier.length < 8; r--) {
+    for (const id of getRoom(r).achievementIds) if (ctx.store.isInspected(id) && earlier.length < 8) earlier.push(id);
+  }
+  for (const id of earlier) deck.push(cardFromAchievement(getAchievement(id)));
   return deck;
 }
 
@@ -65,7 +72,7 @@ interface Intent { label: string; dmg: number; block: number }
 export const deckbuilder: Mechanic = {
   id: 'deckbuilder',
   name: 'Deckbuilder',
-  rules: "« La Porte » défend les 5 salles de cette aile. Chaque réussite que vous INSPECTEZ devient une carte de votre deck. À chaque porte, affrontez-la en jouant vos cartes : enchaînez deux cartes du même domaine pour un COMBO (×1,5), ou trois de la même décennie pour un bonus de +6. Si vous tombez à 0 PV, retour au checkpoint.",
+  rules: "« La Porte » défend les 6 dernières salles du musée. Chaque réussite que vous INSPECTEZ devient une carte de votre deck (ainsi que vos 8 derniers souvenirs des ailes précédentes). À chaque porte, affrontez-la en jouant vos cartes : enchaînez deux cartes du même domaine pour un COMBO (×1,5), ou trois de la même décennie pour un bonus de +6. Si vous tombez à 0 PV, retour au checkpoint.",
   exitNeedsTrial: () => true,
   hudInfo: (ctx) => `🃏 Deck : ${buildDeck(ctx).length} cartes`,
   runTrial(ctx) {

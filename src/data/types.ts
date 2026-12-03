@@ -32,9 +32,10 @@ export interface FakeEvent {
 }
 
 export interface RoomDef {
-  index: number;          // 1..40
+  index: number;          // 1..41
+  year: number;           // 2006..2046
   block: number;          // 0..7
-  roomInBlock: number;    // 0..4
+  roomInBlock: number;    // 0..5
   theme: string;
   achievementIds: [string, string, string, string, string];
   fakeEvent: FakeEvent;
@@ -42,15 +43,24 @@ export interface RoomDef {
   cardExhibit: number;
 }
 
+export type BossPose = 'repos' | 'attaque1' | 'attaque2' | 'touche';
+export type ArenaTheme = 'surveillance' | 'estrade' | 'cyber' | 'armurerie';
+
 export interface BossDef {
   id: string;
   name: string;
   subtitle: string;
+  /** Texte d'introduction (lore) */
+  lore: string;
   hp: number;
   speed: number;
+  /** Couleur des projectiles / lumière */
   color: string;
-  /** Sprite fourni plus tard (chemin relatif à /public). Absent = boss placeholder dessiné. */
+  /** Préfixe des sprites : assets/bosses/<sprite>_<pose>.png. Absent = boss placeholder dessiné. */
   sprite?: string;
+  /** Sens dans lequel regarde le personnage sur les images d'origine */
+  facing: 'left' | 'right';
+  arena: ArenaTheme;
   patterns: BossPattern[];
   /** Temps (s) entre deux attaques */
   attackDelay: number;

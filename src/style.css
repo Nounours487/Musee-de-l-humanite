@@ -125,3 +125,12 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 .reel { width: 84px; height: 84px; font-size: 3em; display: flex; align-items: center; justify-content: center; background: var(--cream); border: 4px solid var(--gold); border-radius: 10px; }
 .casino .row { justify-content: center; }
 .controls { margin: 0.4em 0; padding-left: 1.2em; }
+
+/* Pingouin */
+.penguin-dialog { display: flex; gap: 16px; align-items: flex-start; }
+.penguin-portrait { width: 110px; height: auto; image-rendering: auto; flex: none; filter: drop-shadow(0 4px 0 #0008); animation: penguin-bob 1.6s ease-in-out infinite; }
+.penguin-col { flex: 1; min-width: 0; }
+.penguin-text { min-height: 5.5em; font-size: 1.05em; margin-bottom: 10px; }
+.topics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.topics .btn { text-align: left; }
+@keyframes penguin-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
