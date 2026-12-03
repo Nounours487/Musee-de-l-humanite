@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { makeRng } from '../core/rng';
-import { CASINO_GAMES } from '../casino/registry';
+import { CASINO_GAMES, CASINO_TABLE } from '../casino/registry';
+import { croupierCanvas } from '../casino/croupier';
+import { BILLBOARD_Y } from '../render/engine';
 import { getAchievement } from '../data/achievements';
 import {
   blockOf, checkpointOf, isCheckpoint, mechanicFor, nextAfterRoom, nextAfterShop, roomsOfBlock, TOTAL_ROOMS,
@@ -13,6 +15,7 @@ import {
   armoire, BACK_DOOR_X, bench, buildShell, counter, exhibitStand, FRONT_DOOR_X, HALF, rug, slotMachine, SMALL_DOOR_Z,
 } from '../render/roomBuilder';
 import { achievementImage } from '../render/textures';
+import { decorate2013, WALLS_2013 } from '../render/room2013';
 import { CONTROLS_HTML, exhibitPanel, shopPanel, wardrobePanel } from '../ui/panels';
 import { walletHud } from './hudCommon';
 import { MECHANIC_INTRO, penguinMesh, penguinSay, penguinTalk } from './penguin';
@@ -80,10 +83,10 @@ export function buildHub(game: GameApi): SceneHandle {
       if (!store.data.introsSeen.includes(-1)) {
         store.data.introsSeen.push(-1);
         store.save();
-        await penguinSay(game.ui, ['Bonjour, visiteur ! Je suis <b>Kernel</b>, le pingouin guide du Musée des Réussites de l\'Humanité.', 'Que s\'est-il passé entre <b>2006</b> et <b>2046</b> ? Vos souvenirs du futur commencent à s\'effacer… Traversez les <b>41 salles</b>, une par année, inspectez les <b>205 réussites</b> et affrontez les gardiens !', '<b>Z Q S D</b> pour marcher, <b>E</b> pour inspecter et interagir, <b>flèches</b> pour tirer contre les gardiens, <b>Échap</b> pour le menu.', 'Approchez-vous de moi et appuyez sur <b>E</b> pour discuter : je connais 10 sujets passionnants. Quand vous serez prêt, la <b>grande porte</b> du fond lance la visite !']);
+        await penguinSay(game.ui, ['Bonjour, visiteur ! Je suis <b>Kernel</b>, le pingouin guide du musée « 40 niveaux de l\'humanité ».', 'Que s\'est-il passé entre <b>2006</b> et <b>2046</b> ? Vos souvenirs du futur commencent à s\'effacer… Traversez les <b>41 salles</b>, une par année, inspectez les <b>205 réussites</b> et affrontez les gardiens !', '<b>Z Q S D</b> pour marcher, <b>E</b> pour inspecter et interagir, <b>flèches</b> pour tirer contre les gardiens, <b>Échap</b> pour le menu.', 'Approchez-vous de moi et appuyez sur <b>E</b> pour discuter : je connais 10 sujets passionnants. Quand vous serez prêt, la <b>grande porte</b> du fond lance la visite !']);
       }
     },
-    hud: () => `<div class="hud-left"><b>Hall d'entrée</b><br><span class="muted">Musée des Réussites de l'Humanité · 2006–2046</span></div>${walletHud(store)}`,
+    hud: () => `<div class="hud-left"><div class="museum-name">40 niveaux de l'humanité</div><b>Hall d'entrée</b> <span class="muted">· 2006–2046</span></div>${walletHud(store)}`,
   };
 }
 
@@ -111,7 +114,8 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
   const room = getRoom(index);
   const mech = MECHANICS[mechanicFor(index)];
   const ctx = mechanicContext(game, index);
-  const shell = buildShell({ backDoor: true, frontDoor: true });
+  const special2013 = room.year === 2013;
+  const shell = buildShell({ backDoor: true, frontDoor: true, ...(special2013 ? { leftColor: WALLS_2013[0], rightColor: WALLS_2013[1] } : {}) });
   const g = shell.group;
   const colliders = shell.colliders;
   for (const [x, z, ax] of [[-0.2, -2.1, true], [3.0, 0.2, true], [0.6, 3.3, true]] as const) {
@@ -119,8 +123,9 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
     g.add(b.mesh);
     colliders.push(b.box);
   }
-  g.add(rug(-2.4, -3.6, 2.0, 1.3, '#8a2a24', '#d8a050'));
-  g.add(rug(3.8, 4.3, 1.9, 1.2, '#4a6a34', '#c8b060'));
+  g.add(rug(-2.4, -3.6, 2.0, 1.3, special2013 ? '#1a2a3a' : '#8a2a24', special2013 ? '#b81e24' : '#d8a050'));
+  g.add(rug(3.8, 4.3, 1.9, 1.2, special2013 ? '#1a2a3a' : '#4a6a34', special2013 ? '#b81e24' : '#c8b060'));
+  const decor2013 = special2013 ? decorate2013(g, () => game.playerPos) : null;
 
   const exhibits = EXHIBIT_SLOTS.map(([x, z]) => {
     const e = exhibitStand(x, z);
@@ -223,7 +228,7 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
     group: g, colliders, interactables,
     spawn: from === 'front' ? SPAWN_FRONT.clone() : SPAWN_BACK.clone(),
     spawnFacing: from === 'front' ? { x: 0.5, y: 0.8 } : { x: -0.5, y: -0.8 },
-    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); peng?.update(t); void dt; },
+    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); peng?.update(t); decor2013?.(t); void dt; },
     onKey: (code) => {
       if (code === 'KeyT' && mech.id === 'collecte') {
         if (store.data.cards.includes(index)) { game.ui.toast('Carte déjà trouvée ici.'); return; }
@@ -250,10 +255,18 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
         store.save();
         await blockIntro();
       }
+      if (special2013 && !store.data.introsSeen.includes(2013)) {
+        store.data.introsSeen.push(2013);
+        store.save();
+        await penguinSay(game.ui, [
+          'Chut… Bienvenue en <b>2013</b>, l’année d’<b>Edward Snowden</b>. 🤫',
+          'En juin, cet informaticien révèle l’ampleur de la surveillance de masse. Regardez les caméras : elles vous suivent… Les 5 portraits exposés ici retracent son combat pour la vie privée et le chiffrement.',
+        ], 'Salle spéciale 2013');
+      }
     },
     hud: () => {
       const info = mech.hudInfo?.(ctx);
-      return `<div class="hud-left"><b>Salle ${index} / ${TOTAL_ROOMS} · ${room.year}</b><br>
+      return `<div class="hud-left"><div class="room-badge"><span class="room-num">Salle ${index}</span><span class="room-total">/ ${TOTAL_ROOMS}</span><span class="room-year">${room.year}</span></div>
         <span class="muted">Aile ${room.block + 1} · ${mech.name} · Salle ${room.roomInBlock + 1}/${roomsOfBlock(room.block).length} · 🚩 checkpoint salle ${checkpointOf(index)}</span>
         ${info ? `<br><span>${info}</span>` : ''}
         ${store.data.freeMode ? '<br><span class="small">🔓 Mode libre (Échap pour le désactiver)</span>' : ''}
@@ -263,21 +276,111 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
 }
 
 /* ----------------------------------------------------------- CASINO */
-const CASINO_SLOTS: [number, number][] = [[-3.6, -3.4], [0.4, -4.2], [-4.4, 0.8], [3.8, -1.0]];
+const CASINO_SLOTS: [number, number][] = [[-3.6, -3.4], [0.4, -4.2], [-4.4, 0.8], [3.9, -2.6]];
+const TABLE_POS: [number, number] = [0.9, 1.4];
+
+/** Table de roulette 3D (tapis vert, cylindre qui tourne) + croupier en billboard. */
+function rouletteTable(x: number, z: number) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const wood = new THREE.MeshLambertMaterial({ color: '#5a3119' });
+  const felt = new THREE.MeshLambertMaterial({ color: '#1f6a34' });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.8, 1.5), wood);
+  base.position.y = 0.4;
+  g.add(base);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 1.3), felt);
+  top.position.y = 0.83;
+  g.add(top);
+  // grille du tapis
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 32;
+  const cx = c.getContext('2d')!;
+  cx.fillStyle = '#1f6a34'; cx.fillRect(0, 0, 96, 32);
+  for (let col = 0; col < 12; col++) for (let row = 0; row < 3; row++) {
+    cx.fillStyle = (col + row) % 2 ? '#b81e24' : '#151515';
+    cx.fillRect(10 + col * 7, 3 + row * 9, 6, 8);
+  }
+  cx.fillStyle = '#1f8a3a'; cx.fillRect(2, 3, 7, 26);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const layout = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.55), new THREE.MeshBasicMaterial({ map: tex }));
+  layout.rotation.x = -Math.PI / 2;
+  layout.position.set(0.45, 0.87, 0.15);
+  g.add(layout);
+  // cylindre de roulette
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.14, 24), wood);
+  bowl.position.set(-0.75, 0.93, 0);
+  g.add(bowl);
+  const wc = document.createElement('canvas');
+  wc.width = 64; wc.height = 64;
+  const wx = wc.getContext('2d')!;
+  for (let i = 0; i < 37; i++) {
+    wx.fillStyle = i === 0 ? '#1f8a3a' : i % 2 ? '#b81e24' : '#151515';
+    wx.beginPath(); wx.moveTo(32, 32); wx.arc(32, 32, 31, (i / 37) * Math.PI * 2, ((i + 1) / 37) * Math.PI * 2); wx.fill();
+  }
+  wx.fillStyle = '#d9b25a'; wx.beginPath(); wx.arc(32, 32, 9, 0, Math.PI * 2); wx.fill();
+  const wtex = new THREE.CanvasTexture(wc);
+  wtex.colorSpace = THREE.SRGBColorSpace;
+  const wheel = new THREE.Mesh(new THREE.CircleGeometry(0.38, 32), new THREE.MeshBasicMaterial({ map: wtex }));
+  wheel.rotation.x = -Math.PI / 2;
+  wheel.position.set(-0.75, 1.01, 0);
+  g.add(wheel);
+  // croupier derrière la table
+  const cr = croupierCanvas();
+  const crTex = new THREE.CanvasTexture(cr.canvas);
+  crTex.magFilter = THREE.NearestFilter;
+  crTex.colorSpace = THREE.SRGBColorSpace;
+  const bill = new THREE.Group();
+  bill.rotation.y = Math.PI / 4;
+  const H = 2.0;
+  const crMesh = new THREE.Mesh(new THREE.PlaneGeometry(H * (32 / 48), H * BILLBOARD_Y),
+    new THREE.MeshBasicMaterial({ map: crTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }));
+  crMesh.position.y = (H * BILLBOARD_Y) / 2;
+  bill.add(crMesh);
+  bill.position.set(0, 0, -1.15);
+  g.add(bill);
+  const lamp = new THREE.PointLight('#ffd890', 4, 6);
+  lamp.position.set(0, 3, 0);
+  g.add(lamp);
+  let lastPose = -1;
+  return {
+    group: g,
+    box: { minX: x - 1.45, maxX: x + 1.45, minZ: z - 1.5, maxZ: z + 0.8 },
+    update: (t: number) => {
+      wheel.rotation.z = t * 1.5;
+      // le croupier lève le bras de temps en temps et cligne des yeux
+      const phase = Math.floor(t * 2) % 12;
+      const blink = Math.floor(t * 4) % 13 === 0;
+      const key = phase * 2 + (blink ? 1 : 0);
+      if (key !== lastPose) {
+        lastPose = key;
+        cr.set(phase === 3 || phase === 4 ? 'throw' : phase === 8 ? 'announce' : 'idle', blink);
+        crTex.needsUpdate = true;
+      }
+      crMesh.position.y = (H * BILLBOARD_Y) / 2 + Math.abs(Math.sin(t * 1.5)) * 0.03;
+    },
+  };
+}
 
 export function buildCasino(game: GameApi, boss: number): SceneHandle {
   const shell = buildShell({ backDoor: true, frontDoor: true, leftColor: '#2a2358', rightColor: '#5a1a4a' });
   const g = shell.group;
   const colliders = shell.colliders;
-  g.add(rug(0, 0.5, 4, 3, '#5a1a4a', '#e0c040'));
+  g.add(rug(TABLE_POS[0], TABLE_POS[1] + 0.3, 4.2, 3.4, '#5a1a4a', '#e0c040'));
   const interactables: Interactable[] = [];
+  const ctx = { store: game.store, ui: game.ui };
   CASINO_GAMES.slice(0, CASINO_SLOTS.length).forEach((cg, i) => {
     const [x, z] = CASINO_SLOTS[i];
-    const m = slotMachine(x, z, cg.color, cg.ready ? cg.name.toUpperCase() : 'BIENTÔT');
+    const m = slotMachine(x, z, cg.color, cg.name.toUpperCase());
     g.add(m.mesh);
     colliders.push(m.box);
-    interactables.push({ pos: V(x + 0.8, z + 0.8), radius: 1.4, label: `E : ${cg.name}${cg.ready ? '' : ' (bientôt)'}`, action: () => cg.open({ store: game.store, ui: game.ui }) });
+    interactables.push({ pos: V(x + 0.8, z + 0.8), radius: 1.4, label: `E : ${cg.name}`, action: () => cg.open(ctx) });
   });
+  const table = rouletteTable(TABLE_POS[0], TABLE_POS[1]);
+  g.add(table.group);
+  colliders.push(table.box);
+  interactables.push({ pos: V(TABLE_POS[0], TABLE_POS[1] + 1.4), radius: 1.6, label: 'E : Jouer à la roulette', action: () => CASINO_TABLE.open(ctx) });
   interactables.push({
     pos: BACK_DOOR_POS, radius: 1.5, label: 'E : Aller à la boutique',
     action: async () => { audio.sfx('door'); await game.goTo({ kind: 'shop', boss }, 'front'); },
@@ -286,12 +389,12 @@ export function buildCasino(game: GameApi, boss: number): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: SPAWN_FRONT.clone(), spawnFacing: { x: 0.5, y: 0.8 },
-    update: (_dt, t) => shell.update(t),
+    update: (_dt, t) => { shell.update(t); table.update(t); },
     onEnter: () => {
       game.store.data.resume = { kind: 'casino', boss };
       game.store.save();
     },
-    hud: () => `<div class="hud-left"><b>🎰 Casino du Musée</b><br><span class="muted">Gagnez des Pleutre-Coins (PTC) avant la boutique.</span></div>${walletHud(game.store)}`,
+    hud: () => `<div class="hud-left"><div class="museum-name">40 niveaux de l'humanité</div><b>🎰 Casino du Musée</b><br><span class="muted">Roulette, machines à sous, roue, dés, Avant/Après : gagnez des PTC avant la boutique.</span></div>${walletHud(game.store)}`,
   };
 }
 

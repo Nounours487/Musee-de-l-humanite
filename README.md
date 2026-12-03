@@ -1,4 +1,4 @@
-# 🏛️ Musée des Réussites de l'Humanité (2006–2046)
+# 🏛️ 40 niveaux de l'humanité (2006–2046) (2006–2046)
 
 Jeu web en **3D isométrique** (Three.js) réalisé pour la **Nuit de l'Info 2026**.
 Vos souvenirs du futur s'effacent : traversez les 41 salles du musée (une par année), inspectez les 205 réussites de l'Humanité, relevez les épreuves des portes et battez les gardiens.
@@ -21,6 +21,8 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 | **E** | inspecter / interagir |
 | **Flèches** | tirer (boss) |
 | **T** | Boussole à cartes (aile Collecte) |
+| **I** | Inventaire (armes, armures, objets) |
+| **1–5** / **B** | Changer d'arme / bandage (boss) |
 | **M** | musique on/off |
 | **Échap** | menu / fermer |
 
@@ -31,6 +33,9 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 - **8 ailes**, chacune avec sa mécanique ; la première salle de chaque aile est un **checkpoint** où le pingouin explique la nouvelle règle. Un échec renvoie au checkpoint.
 - **4 gardiens** (arène séparée, combat façon *The Binding of Isaac*, une phase) après les salles 10, 20, 30 et 41, puis **casino** et **boutique**.
 - **Mode libre** (menu Échap, désactivé par défaut) : à chaque porte, choisir entre relever le défi ou passer à la salle suivante ; les gardiens peuvent aussi être passés (sans récompense).
+- **Casino** : table de **roulette** européenne tenue par un croupier, **Machine à Souvenirs**, **Roue du Temps**, **Avant/Après** (dater la réussite suivante), **Dés de l'Avenir**.
+- **Boutique** : consommables (Passe-Épreuve, indices, cœurs, double PTC, boussole, **bandages**, **trousse de réanimation**), **5 armes** (pistolet, mitraillette, fusil à pompe, laser, canon) et **3 armures** (points de bouclier, esquive). Inventaire : touche **I** ; en combat, **1–5** changent d'arme et **B** utilise un bandage.
+- **Salle 2013** : décor spécial « l'année Snowden » (caméras qui suivent le joueur, écrans d'interception, dossiers classifiés) et 5 portraits d'Edward Snowden (`public/assets/room2013/portrait-1..5.jpg`).
 - **PTC (Pleutre-Coins)** : +1 par réussite inspectée (la première fois), +5 par porte franchie, une récompense par boss, et le casino.
 
 ### Les 8 ailes (modifiables dans `BLOCKS`, `src/data/progression.ts`)
@@ -42,7 +47,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 | 16–20 | 2021–2025 | **Trouver l'erreur** : désigner le faux souvenir |
 | 21–25 | 2026–2030 | **Trouver les cartes** : 1 carte cachée par salle, les 5 ouvrent la dernière porte |
 | 26–30 | 2031–2035 | **Simon** sur les 5 réussites, avec des sons, séquence croissante |
-| 31–35 | 2036–2040 | **Guess the Year** : dater une réussite déjà croisée (curseur, ±1 an) |
+| 31–35 | 2036–2040 | **Guess the Year** : dater une réussite déjà croisée (curseur de 1980 à 2070, ±5 ans acceptés) |
 | 36–41 | 2041–2046 | **Deckbuilder** contre « La Porte » : les réussites inspectées deviennent des cartes |
 
 ### Les gardiens
@@ -51,7 +56,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 | 10 | Edward Snowden (60 PV) | serveurs, écrans de surveillance |
 | 20 | Donald Trump (90 PV) | estrade dorée, tapis rouge, médias |
 | 30 | Le Hacker (120 PV) | terminaux, néons |
-| 41 | Le Robot Chevalier (160 PV) | armurerie futuriste |
+| 41 | Le Robot Chevalier (160 PV, bouclier directionnel à contourner ou briser) | armurerie futuriste |
 
 ## Architecture
 

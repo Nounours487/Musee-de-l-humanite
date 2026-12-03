@@ -66,6 +66,8 @@ export interface BossDef {
   attackDelay: number;
   rewardPtc: number;
   unlockCosmetic?: string;
+  /** Bouclier directionnel (boss final) : se lève aux seuils de PV (fractions), à briser ou à contourner. */
+  shield?: { hp: number; thresholds: number[]; turnSpeed: number; color: string };
 }
 
 export type BossPattern = 'radial' | 'aimed' | 'spiral' | 'charge' | 'rain';

@@ -23,6 +23,8 @@ export const BOSSES: BossDef[] = [
   {
     id: 'boss-4', name: 'Le Robot Chevalier', subtitle: 'Gardien final · 2046', sprite: 'robot', facing: 'right', arena: 'armurerie',
     lore: "Une IA a pris le contrôle des robots. Son champion, un chevalier d'acier en armure futuriste, garde la dernière porte du musée. Derrière lui : l'avenir de l'Humanité.",
-    hp: 160, speed: 2.3, color: '#ff5a3a', patterns: ['charge', 'radial', 'spiral', 'aimed', 'rain'], attackDelay: 1.1, rewardPtc: 80, unlockCosmetic: 'hoodie-arcenciel',
+    hp: 160, speed: 2.2, color: '#b45cff', patterns: ['charge', 'radial', 'aimed', 'spiral', 'rain'], attackDelay: 1.45, rewardPtc: 80, unlockCosmetic: 'hoodie-arcenciel',
+    // Bouclier d'énergie frontal : se lève au début puis à 70 % et 35 % des PV. Contournez-le ou brisez-le.
+    shield: { hp: 14, thresholds: [1, 0.7, 0.35], turnSpeed: 1.1, color: '#3ad2ff' },
   },
 ];

@@ -28,6 +28,11 @@ export interface SaveData {
   introsSeen: number[];
   /** Mode libre : à chaque porte, choisir entre relever le défi ou passer à la salle suivante */
   freeMode: boolean;
+  /** Armes et armures possédées / équipées */
+  weapons: string[];
+  weapon: string;
+  armors: string[];
+  armor: string;
 }
 
 function fresh(): SaveData {
@@ -49,6 +54,10 @@ function fresh(): SaveData {
     revealed: [],
     introsSeen: [],
     freeMode: false,
+    weapons: ['pistolet'],
+    weapon: 'pistolet',
+    armors: ['aucune'],
+    armor: 'aucune',
   };
 }
 

@@ -354,7 +354,10 @@ def main(pdf):
         for i, e in enumerate(entries):
             aid = f"a-{year}-{i + 1}"
             img = None
-            if e["xref"]:
+            portrait = os.path.join(ROOT, f"public/assets/room2013/portrait-{i + 1}.jpg")
+            if year == 2013 and os.path.exists(portrait):
+                img = f"assets/room2013/portrait-{i + 1}.jpg"  # salle spéciale : 5 portraits d'Edward Snowden
+            elif e["xref"]:
                 save_image(doc, e["xref"], os.path.join(OUT_IMG, f"{aid}.jpg"))
                 img = f"assets/achievements/{aid}.jpg"
             out.append({

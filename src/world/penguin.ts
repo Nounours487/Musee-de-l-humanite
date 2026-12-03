@@ -76,7 +76,7 @@ export function penguinSay(ui: UI, pages: string[], title = PENGUIN_NAME): Promi
 /** Les 10 sujets de conversation du Hall. */
 export const TOPICS: { label: string; pages: string[] }[] = [
   { label: '🏛️ Où suis-je ?', pages: [
-    "Bienvenue au <b>Musée des Réussites de l'Humanité</b> ! Je suis Kernel, le pingouin de Kernel Panic Systems, et je serai votre guide.",
+    "Bienvenue au musée <b>« 40 niveaux de l'humanité »</b> ! Je suis Kernel, le pingouin de Kernel Panic Systems, et je serai votre guide.",
     "Ici sont exposées les plus belles réussites de l'Humanité, de <b>2006 à 2046</b>. Mais attention : vos souvenirs du futur s'effacent… Il va falloir les reconstruire, salle après salle !",
   ] },
   { label: '🎮 Les commandes', pages: [
@@ -176,7 +176,7 @@ export const MECHANIC_INTRO: Record<MechanicId, string[]> = {
   datation: [
     "Aile <b>Guess the Year</b> (2036–2040) : la datation rétroactive !",
     "La porte vous montre une réussite <b>déjà croisée</b> dans le musée. Retrouvez son année avec le curseur.",
-    "Vous avez droit à <b>±1 an</b> d'erreur. Votre mémoire de toute la visite est mise à l'épreuve !",
+    "Vous avez droit à <b>±5 ans</b> d'erreur. Votre mémoire de toute la visite est mise à l'épreuve !",
   ],
   deckbuilder: [
     "Dernière aile : le <b>Deckbuilder</b> (2041–2046) ! « La Porte » défend les 6 dernières salles du musée.",

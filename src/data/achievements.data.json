@@ -356,7 +356,7 @@
   "description": "À la fin de l'année 2026, la NSA et les géants technologiques ont lancé un appel d'urgence pour migrer vers un chiffrement résistant à l'informatique quantique et à l'intelligence artificielle. Cette transition concrétise les avertissements de Snowden sur le stockage massif de données chiffrées par les États en vue de les décrypter plus tard. [1, 2]",
   "shortName": "cryptographie",
   "category": "Numérique",
-  "image": null,
+  "image": "assets/room2013/portrait-1.jpg",
   "source": "PDF"
  },
  {
@@ -366,7 +366,7 @@
   "description": "Lors de la Journée mondiale du chiffrement en octobre 2026, Edward Snowden a pris la parole pour défendre le chiffrement de bout en bout comme une « question de vie ou de mort » pour les lanceurs d'alerte. Son intervention a appuyé la mobilisation des législateurs et citoyens européens contre les projets de loi visant à scanner les messages privés (souvent appelés Chat Control)",
   "shortName": "chiffrement",
   "category": "Numérique",
-  "image": null,
+  "image": "assets/room2013/portrait-2.jpg",
   "source": "PDF"
  },
  {
@@ -376,7 +376,7 @@
   "description": "En 2026, le Congrès américain a été profondément divisé sur le renouvellement de la Section 702 du Foreign Intelligence Surveillance Act (FISA), l'un des piliers des programmes révélés par Snowden en 2013. Les débats ont mené à des exigences accrues de mandats judiciaires pour protéger les communications des citoyens contre les recherches abusives.",
   "shortName": "surveillance",
   "category": "Numérique",
-  "image": null,
+  "image": "assets/room2013/portrait-3.jpg",
   "source": "PDF"
  },
  {
@@ -386,7 +386,7 @@
   "description": "En juin 2013, l'informaticien Edward Snowden révèle l'ampleur des programmes de surveillance de la NSA, déclenchant un débat mondial sur la vie privée et le chiffrement des communications.",
   "shortName": "surveillance",
   "category": "Numérique",
-  "image": null,
+  "image": "assets/room2013/portrait-4.jpg",
   "source": "PDF"
  },
  {
@@ -396,7 +396,7 @@
   "description": "En août 2013, l'équipe du professeur Mark Post présente à Londres le premier steak haché produit à partir de cellules souches bovines, ouvrant la voie à la viande cultivée.",
   "shortName": "laboratoire",
   "category": "Science",
-  "image": null,
+  "image": "assets/room2013/portrait-5.jpg",
   "source": "PDF"
  },
  {

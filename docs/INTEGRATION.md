@@ -22,9 +22,16 @@ converties (fond retiré) par `python3 tools/build_sprites.py` vers `public/asse
 ## Pingouin
 `src/world/penguin.ts` : les 10 sujets du Hall (`TOPICS`) et les explications de chaque aile (`MECHANIC_INTRO`).
 
+## Salle 2013 : portraits
+Remplacer `public/assets/room2013/portrait-1.jpg` … `portrait-5.jpg` (carrés, ~320 px) par les 5 photos d'Edward Snowden.
+Les visuels actuels sont provisoires (tirés des sprites du boss).
+
+## Équipement
+`src/data/equipment.ts` : armes (dégâts, cadence, vitesse, portée, plombs, dispersion) et armures (boucliers, esquive).
+
 ## 3. Casino
 1. Créer `src/casino/monJeu.ts` qui exporte un objet `CasinoGame` (voir `slotMachine.ts`).
-2. Le placer dans `CASINO_GAMES` (`src/casino/registry.ts`), à la place d'un emplacement « bientôt ».
+2. Le placer dans `CASINO_GAMES` (`src/casino/registry.ts`) ; la roulette (`roulette.ts`, croupier dans `croupier.ts`) est `CASINO_TABLE`.
 Un jeu reçoit `{ store, ui }` : `store.spendPtc(n)`, `store.data.ptc += gain; store.save()`, `ui.openModal(...)`.
 
 ## 4. Boutique et cosmétiques

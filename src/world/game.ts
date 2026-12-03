@@ -8,7 +8,7 @@ import { buildBossFight } from '../boss/bossFight';
 import { Engine, screenToWorld } from '../render/engine';
 import { PlayerSprite } from '../render/player';
 import { HALF, type Box2 } from '../render/roomBuilder';
-import { CONTROLS_HTML } from '../ui/panels';
+import { CONTROLS_HTML, inventoryPanel } from '../ui/panels';
 import { UI } from '../ui/ui';
 import { buildCasino, buildHub, buildMuseumRoom, buildShop } from './scenes';
 import type { GameApi, Interactable, SceneHandle } from './types';
@@ -42,6 +42,7 @@ export class Game implements GameApi {
     window.addEventListener('keydown', kick);
     window.addEventListener('click', kick);
     this.engine.renderer.setAnimationLoop(() => this.frame());
+    await titleScreen(this.store.hasProgress());
     // L'accueil est assuré par le pingouin (onEnter du Hall).
     await this.goTo({ kind: 'hub' }, undefined, false);
   }
@@ -94,7 +95,7 @@ export class Game implements GameApi {
     this.store.save();
     await this.ui.alert('🏛️ Le musée est sauvé !',
       `<p>Vous avez traversé les 41 salles et vaincu les 4 gardiens. Les souvenirs de 2006–2046 sont préservés pour les générations futures.</p>
-       <p>Merci d'avoir visité le <b>Musée des Réussites de l'Humanité</b> !</p><p class="muted">Vos cosmétiques et vos PTC sont conservés.</p>`, 'Retour au Hall');
+       <p>Merci d'avoir visité le musée <b>« 40 niveaux de l'humanité »</b> !</p><p class="muted">Vos cosmétiques et vos PTC sont conservés.</p>`, 'Retour au Hall');
   }
 
   async failToCheckpoint(reason: string): Promise<void> {
@@ -163,7 +164,8 @@ export class Game implements GameApi {
     }
     if (this.input.wasPressed('KeyM')) this.ui.toast(audio.toggleMusic() ? '🎵 Musique activée' : '🔇 Musique coupée');
     if (this.input.wasPressed('Escape')) void this.menu();
-    for (const code of ['KeyT']) if (this.input.wasPressed(code)) sc.onKey?.(code);
+    if (this.input.wasPressed('KeyI') && !sc.combat) { this.busy = true; inventoryPanel(this.ui, this.store); this.busy = false; }
+    for (const code of ['KeyT', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyI']) if (this.input.wasPressed(code)) sc.onKey?.(code);
   }
 
   private async menu(): Promise<void> {
@@ -193,6 +195,32 @@ export class Game implements GameApi {
     }
     this.busy = false;
   }
+}
+
+/** Écran titre : attend un clic ou Entrée. */
+function titleScreen(hasProgress: boolean): Promise<void> {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.id = 'title-screen';
+    el.innerHTML = `<div class="title-inner">
+      <div class="title-sub">Nuit de l'Info 2026 · Kernel Panic Systems</div>
+      <h1>40 niveaux<br><span>de l'humanité</span></h1>
+      <div class="title-years">2006 — 2046</div>
+      <p>Vos souvenirs du futur s'effacent. Traversez le musée, une salle par année, et sauvez les réussites de l'Humanité.</p>
+      <button class="btn primary big">${hasProgress ? 'Reprendre la visite' : 'Entrer dans le musée'}</button>
+      <div class="muted small">Entrée ou clic pour commencer · Z Q S D pour se déplacer</div>
+    </div>`;
+    document.body.append(el);
+    const go = () => {
+      window.removeEventListener('keydown', onKey);
+      audio.sfx('click');
+      el.classList.add('out');
+      setTimeout(() => { el.remove(); resolve(); }, 450);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') go(); };
+    window.addEventListener('keydown', onKey);
+    el.querySelector('button')!.addEventListener('click', go);
+  });
 }
 
 function disposeGroup(g: THREE.Object3D): void {

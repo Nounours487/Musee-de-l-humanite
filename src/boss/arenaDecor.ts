@@ -21,7 +21,7 @@ function boxAt(g: THREE.Group, w: number, h: number, d: number, x: number, y: nu
 }
 
 /** Écran / terminal : canvas animé (lignes de texte qui défilent). */
-function screenTexture(fg: string, bg: string, kind: 'code' | 'cam' | 'news'): { tex: THREE.Texture; tick: (t: number) => void } {
+export function screenTexture(fg: string, bg: string, kind: 'code' | 'cam' | 'news'): { tex: THREE.Texture; tick: (t: number) => void } {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 40;
   const ctx = c.getContext('2d')!;
