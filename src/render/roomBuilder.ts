@@ -52,7 +52,7 @@ function lightPatchTexture(): THREE.Texture {
 }
 
 /** Double porte ouverte. Repère local : porte dans le plan XY, intérieur de la salle vers +Z. */
-function doubleDoor(): DoorHandle {
+function doubleDoor(foreground = false): DoorHandle {
   const g = new THREE.Group();
   const W = 2.4;
   const H = 3.0;
@@ -60,13 +60,13 @@ function doubleDoor(): DoorHandle {
   // ouverture lumineuse (couloir)
   const glow = new THREE.Mesh(
     new THREE.PlaneGeometry(W, H),
-    new THREE.MeshBasicMaterial({ color: '#f6e2b0', side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: '#f6e2b0', side: THREE.DoubleSide, transparent: foreground, opacity: foreground ? 0.28 : 1, depthWrite: !foreground }),
   );
   glow.position.set(0, H / 2, -0.02);
   g.add(glow);
   const corridor = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, H - 0.9), new THREE.MeshBasicMaterial({ color: '#fff3d6', side: THREE.DoubleSide }));
   corridor.position.set(0, (H - 0.9) / 2 + 0.3, -0.03);
-  g.add(corridor);
+  if (!foreground) g.add(corridor);
   // montants + linteau sculpté
   for (const s of [-1, 1]) {
     const post = box(0.22, H + 0.1, 0.32, frameMat);
@@ -87,7 +87,7 @@ function doubleDoor(): DoorHandle {
     const leaf = box(W / 2 - 0.04, H - 0.05, 0.08, leafMat);
     leaf.position.set(-s * (W / 4), (H - 0.05) / 2, 0);
     pivot.add(leaf);
-    pivot.rotation.y = s * -1.25;
+    pivot.rotation.y = s * 1.25;
     g.add(pivot);
   }
   // barrière « voile de l'oubli » (porte verrouillée)
@@ -206,7 +206,7 @@ export function buildShell(opts: ShellOptions): Shell {
     g.add(backDoor.group);
   }
   if (opts.frontDoor) {
-    frontDoor = doubleDoor();
+    frontDoor = doubleDoor(true);
     frontDoor.group.position.set(FRONT_DOOR_X, 0, HALF - 0.1);
     frontDoor.group.rotation.y = Math.PI;
     g.add(frontDoor.group);
@@ -334,9 +334,10 @@ export function armoire(x: number, z: number): { mesh: THREE.Group; box: Box2 } 
   const split = box(0.92, 2.3, 0.04, lam(WOOD_DARK));
   split.position.set(0.0, 1.35, 0);
   g.add(split);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.3), new THREE.MeshBasicMaterial({ map: labelTexture('VESTIAIRE'), transparent: true }));
-  sign.position.set(0.47, 3.15, 0);
-  sign.rotation.y = Math.PI / 2;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.4), new THREE.MeshBasicMaterial({ map: labelTexture('VESTIAIRE'), transparent: true }));
+  sign.position.set(0.9, 3.3, 0.4);
+  sign.rotation.y = Math.PI / 4;
+  sign.scale.y = BILLBOARD_Y;
   g.add(sign);
   g.position.set(x, 0, z);
   return { mesh: g, box: { minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.95, maxZ: z + 0.95 } };

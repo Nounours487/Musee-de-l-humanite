@@ -15,8 +15,8 @@ export class Engine {
   scene = new THREE.Scene();
   camera: THREE.OrthographicCamera;
   private viewW = 18.5;
-  private viewH = 13.5;
-  private target = new THREE.Vector3(0, 0.6, 0);
+  private viewH = 14.6;
+  private target = new THREE.Vector3(0, 1.1, 0);
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });

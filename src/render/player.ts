@@ -7,7 +7,7 @@ interface AtlasMeta { width: number; height: number; frames: Record<string, Fram
 
 export type PlayerMode = 'idle' | 'walk' | 'attack' | 'hit';
 
-const HEIGHT = 1.75; // hauteur monde d'une frame debout
+const HEIGHT = 2.0; // hauteur monde d'une frame debout
 const REF_H = 161;
 const SCALE = HEIGHT / REF_H;
 
