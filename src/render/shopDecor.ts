@@ -68,7 +68,7 @@ export function shopDecor(g: THREE.Group): { colliders: Box2[]; update: (t: numb
       sx.beginPath(); sx.arc(30 + i * 34, 128, 6, 0, Math.PI * 2); sx.fill();
     }
     sx.shadowBlur = 0;
-    sx.font = 'bold 66px Georgia, serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle';
+    sx.font = '600 66px Fredoka, sans-serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle';
     sx.fillStyle = '#2a1408'; sx.fillText('CHEZ MARCEL', 322, 80);
     sx.fillStyle = '#ffd86a'; sx.fillText('CHEZ MARCEL', 320, 76);
     signTex.needsUpdate = true;

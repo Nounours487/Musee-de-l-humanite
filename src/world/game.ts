@@ -1,3 +1,4 @@
+import { getCharacter, perkValue } from '../data/characters';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { Input } from '../core/input';
@@ -56,6 +57,7 @@ export class Game implements GameApi {
     this.player.setHat(this.store.data.equipped.hat);
     this.player.setSkin(this.store.data.equipped.skin);
     this.player.setAccessory(this.store.data.equipped.accessory);
+    if (this.player.characterId !== getCharacter(this.store.data.equipped.character).id) void this.player.setCharacter(this.store.data.equipped.character);
   }
 
   private build(loc: Location, from: 'front' | 'back'): SceneHandle {
@@ -125,7 +127,7 @@ export class Game implements GameApi {
       move = this.input.move(!sc.combat);
       if (sc.flipped) move = { x: -move.x, y: -move.y };
       if (move.x || move.y) {
-        const d = screenToWorld(move.x, move.y).multiplyScalar(SPEED * dt);
+        const d = screenToWorld(move.x, move.y).multiplyScalar(SPEED * perkValue(this.store.data.equipped.character, 'speed', 1) * dt);
         const b = sc.bounds ?? { minX: -HALF + 0.6, maxX: HALF - 0.4, minZ: -HALF + 0.6, maxZ: HALF - 0.4 };
         const nx = THREE.MathUtils.clamp(this.playerPos.x + d.x, b.minX, b.maxX);
         if (!this.collide(nx, this.playerPos.z)) this.playerPos.x = nx;

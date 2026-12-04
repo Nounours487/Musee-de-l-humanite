@@ -2,6 +2,7 @@ import { audio } from '../core/audio';
 import type { Store } from '../core/state';
 import { COSMETICS, type Cosmetic, type CosmeticSlot } from '../data/cosmetics';
 import { getSkin } from '../data/skins';
+import { CHARACTERS, getCharacter, perkLabel, type CharacterDef } from '../data/characters';
 import { getHat, hatCanvas, HATS, RARITY_COLOR } from '../data/hats';
 import { SHOP_ITEMS } from '../data/shopItems';
 import { ARMORS, getArmor, getWeapon, WEAPONS, type Weapon } from '../data/equipment';
@@ -32,27 +33,39 @@ function unlockLabel(c: Cosmetic): string {
   return '';
 }
 
-export type PreviewFn = (o: { hoodie: string; skin?: string; hat?: string; accessory?: string; aura?: string }) => HTMLCanvasElement | null;
+export type PreviewFn = (o: { hoodie: string; skin?: string; hat?: string; accessory?: string; aura?: string; character?: string }) => Promise<HTMLCanvasElement | null>;
 
-const SLOT_TABS: [CosmeticSlot, string][] = [['skin', '🧍 Skins'], ['hoodie', '👕 Sweats'], ['hat', '🎩 Chapeaux'], ['accessory', '🕶️ Accessoires'], ['aura', '✨ Auras']];
+type WardrobeTab = CosmeticSlot | 'character';
+const SLOT_TABS: [WardrobeTab, string][] = [['character', '🎭 Personnages'], ['skin', '🧍 Skins'], ['hoodie', '👕 Sweats'], ['hat', '🎩 Chapeaux'], ['accessory', '🕶️ Accessoires'], ['aura', '✨ Auras']];
 const SLOT_DEFAULT: Record<CosmeticSlot, string> = { skin: 'skin-normal', hoodie: 'hoodie-rouge', hat: 'hat-aucun', accessory: 'acc-aucun', aura: 'aura-aucune' };
 
 /** Vestiaire : onglets (skins, sweats, chapeaux, accessoires, auras) + aperçu du personnage en direct (survol = essayage). */
 export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?: PreviewFn): void {
   const body = h('div', { class: 'wardrobe' });
-  let tab: CosmeticSlot = 'skin';
+  let tab: WardrobeTab = 'character';
+  let previewToken = 0;
+  const charOwned = (c: CharacterDef) => c.unlock.type === 'free' || store.data.owned.includes(c.id)
+    || (c.unlock.type === 'boss' && store.data.bossesDefeated.includes(c.unlock.boss))
+    || (c.unlock.type === 'penguin' && Array.from({ length: 10 }, (_, i) => 100 + i).every((k) => store.data.introsSeen.includes(k)));
+  const charUnlockLabel = (c: CharacterDef) => c.unlock.type === 'ptc' ? `Acheter ${c.unlock.price} PTC`
+    : c.unlock.type === 'boss' ? `🔒 Battre ${BOSSES[c.unlock.boss]?.name ?? 'un boss'}` : c.unlock.type === 'penguin' ? '🔒 Écouter les 10 sujets de Kernel' : '';
   const isOwned = (c: Cosmetic) => c.unlock.type === 'free' || store.data.owned.includes(c.id);
   const eq = () => ({ ...SLOT_DEFAULT, ...store.data.equipped } as Record<CosmeticSlot, string>);
   const stage = h('div', { class: 'wardrobe-stage' });
   const stageName = h('div', { class: 'stage-name' });
-  const drawPreview = (tryOn?: Cosmetic) => {
+  const drawPreview = async (tryOn?: Cosmetic, tryChar?: CharacterDef) => {
     const e = eq();
     if (tryOn) e[tryOn.slot] = tryOn.id;
+    const ch = tryChar ?? getCharacter(store.data.equipped.character);
     const col = (id: string) => COSMETICS.find((c) => c.id === id)?.color ?? 'none';
-    const cv = preview?.({ hoodie: col(e.hoodie), skin: e.skin, hat: e.hat, accessory: e.accessory, aura: col(e.aura) });
+    const token = ++previewToken;
+    const cv = await preview?.({ hoodie: col(e.hoodie), skin: e.skin, hat: e.hat, accessory: e.accessory, aura: col(e.aura), character: ch.id });
+    if (token !== previewToken) return;
     stage.querySelector('canvas')?.remove();
     if (cv) { cv.className = 'stage-canvas'; stage.prepend(cv); }
-    stageName.textContent = tryOn && !isOwned(tryOn) ? `Essayage : ${tryOn.name}` : 'Votre visiteur';
+    stageName.innerHTML = '';
+    stageName.append(h('div', { class: 'stage-title', text: (tryOn && !isOwned(tryOn)) || (tryChar && !charOwned(tryChar)) ? `Essayage : ${tryOn?.name ?? tryChar!.name}` : ch.name }),
+      h('div', { class: 'stage-perk', text: perkLabel(ch.perk) }));
   };
   stage.append(stageName);
   const swatchOf = (c: Cosmetic, owned: boolean): HTMLElement => {
@@ -73,9 +86,40 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
     if (tab === 'hat') list.append(h('p', { class: 'muted small', text: `Chapeaux secrets trouvés : ${found} / ${HATS.length} · les autres sont en vente.` }));
     if (tab === 'skin') list.append(h('p', { class: 'muted small', text: 'Un skin transforme tout le corps du personnage (il se combine avec la couleur du sweat).' }));
     const grid = h('div', { class: 'cos-grid' });
+    if (tab === 'character') {
+      list.append(h('p', { class: 'muted small', text: 'Chaque personnage a sa propre apparence et un petit bonus. Les skins, sweats, chapeaux et accessoires s’appliquent par-dessus.' }));
+      for (const c of CHARACTERS) {
+        const owned = charOwned(c);
+        const equipped = getCharacter(store.data.equipped.character).id === c.id;
+        const thumb = h('div', { class: 'char-thumb' });
+        void preview?.({ hoodie: '#c8282a', character: c.id }).then((cv) => { if (cv) { cv.className = `char-canvas ${owned ? '' : 'mystery'}`; thumb.append(cv); } });
+        const btn = h('button', { class: `cos cos-card char-card ${equipped ? 'equipped' : ''} ${owned ? '' : 'locked'}`, title: c.bio },
+          thumb, h('div', { class: 'char-name', text: c.name }), h('div', { class: 'char-perk', text: perkLabel(c.perk) }),
+          h('div', { class: 'muted small', text: c.bio }),
+          h('div', { class: `small ${owned ? 'muted' : 'price'}`, text: equipped ? '✔ Joué' : owned ? 'Jouer ce personnage' : charUnlockLabel(c) })) as HTMLButtonElement;
+        btn.addEventListener('mouseenter', () => void drawPreview(undefined, c));
+        btn.addEventListener('mouseleave', () => void drawPreview());
+        btn.addEventListener('click', () => {
+          if (!owned) {
+            if (c.unlock.type !== 'ptc') { ui.toast(charUnlockLabel(c), 'bad'); return; }
+            if (!store.spendPtc(c.unlock.price)) { ui.toast('Pas assez de PTC.', 'bad'); return; }
+            store.data.owned.push(c.id);
+            audio.sfx('coin');
+            ui.toast(`🎭 ${c.name} rejoint l’aventure !`, 'good');
+          }
+          store.data.equipped.character = c.id;
+          store.save();
+          audio.sfx('click');
+          apply();
+          render();
+          void drawPreview();
+        });
+        grid.append(btn);
+      }
+    }
     for (const c of COSMETICS.filter((x) => x.slot === tab)) {
       const owned = isOwned(c);
-      const equipped = eq()[tab] === c.id;
+      const equipped = eq()[c.slot] === c.id;
       const hat = c.unlock.type === 'secret' ? getHat(c.id) : undefined;
       const skin = getSkin(c.id);
       const label = hat && !owned ? '???' : c.name;
@@ -85,8 +129,8 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
         hat ? h('div', { class: 'rarity', style: { color: RARITY_COLOR[hat.rarity] }, text: hat.rarity }) : null,
         skin && owned ? h('div', { class: 'muted small', text: skin.desc }) : null,
         h('div', { class: `small ${owned ? 'muted' : 'price'}`, text: equipped ? '✔ Porté' : owned ? 'Porter' : hat ? `Indice : ${hat.hint}` : unlockLabel(c) })) as HTMLButtonElement;
-      btn.addEventListener('mouseenter', () => { if (!(hat && !owned)) drawPreview(c); });
-      btn.addEventListener('mouseleave', () => drawPreview());
+      btn.addEventListener('mouseenter', () => { if (!(hat && !owned)) void drawPreview(c); });
+      btn.addEventListener('mouseleave', () => void drawPreview());
       btn.addEventListener('click', () => {
         if (!owned) {
           if (c.unlock.type === 'secret') { ui.toast('Chapeau secret : trouvez-le dans le musée !', 'bad'); return; }
@@ -101,7 +145,7 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
         audio.sfx('click');
         apply();
         render();
-        drawPreview();
+        void drawPreview();
       });
       grid.append(btn);
     }
@@ -112,7 +156,7 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
   stage.append(wallet);
   body.append(stage, list);
   render();
-  drawPreview();
+  void drawPreview();
   ui.openModal({ title: '👕 Vestiaire', body, wide: true });
 }
 

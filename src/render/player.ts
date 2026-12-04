@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { BILLBOARD_Y } from './engine';
 import { toTexture } from './textures';
-import { getAccessory, getHat, hatCanvas } from '../data/hats';
+import { artBottomRow, getAccessory, getHat, hatCanvas, hatFit } from '../data/hats';
 import { applySkin, getSkin } from '../data/skins';
 
-interface FrameMeta { x: number; y: number; w: number; h: number; anchorX: number }
-interface AtlasMeta { width: number; height: number; frames: Record<string, FrameMeta> }
+import { characterAtlas, type AtlasMeta, type HeadMetric } from './characterAtlas';
+import { getCharacter, type CharacterDef } from '../data/characters';
 
 export type PlayerMode = 'idle' | 'walk' | 'attack' | 'hit';
 
@@ -41,7 +41,7 @@ function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
 }
 
 /** Recolore le sweat rouge de l'atlas vers la couleur cible. */
-function recolor(img: HTMLImageElement, target: string): HTMLCanvasElement {
+function recolor(img: HTMLImageElement | HTMLCanvasElement, target: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = img.width;
   c.height = img.height;
@@ -66,8 +66,8 @@ function recolor(img: HTMLImageElement, target: string): HTMLCanvasElement {
   return c;
 }
 
-/** Hauteur (m, sous le haut de la frame) du centre de l'accessoire de visage. */
-const ACC_DY = 0.42;
+/** Ligne des yeux, sous le haut du crâne, en largeurs de tête. */
+const ACC_EYE = 0.86;
 
 const RAINBOW = ['#e03030', '#e09020', '#d8d020', '#30c040', '#3070e0', '#8a40d8'];
 
@@ -77,7 +77,16 @@ export class PlayerSprite {
   private mesh: THREE.Mesh;
   private mat: THREE.MeshBasicMaterial;
   private meta!: AtlasMeta;
-  private img!: HTMLImageElement;
+  private img!: HTMLImageElement | HTMLCanvasElement;
+  private baseImg!: HTMLImageElement;
+  private baseMeta!: AtlasMeta;
+  private heads: Record<string, HeadMetric> = {};
+  private char: CharacterDef = getCharacter(undefined);
+  private sx = 1;
+  private sy = 1;
+  private frameName = 'front_0';
+  private frameFlip = false;
+  private hatBottom = 23;
   private variants = new Map<string, THREE.Texture>();
   private hoodie = '#c8282a';
   private rainbow: THREE.Texture[] = [];
@@ -122,13 +131,13 @@ export class PlayerSprite {
     this.root.add(this.aura);
     // Rendu opaque (alphaTest) comme le corps, légèrement décalé vers la caméra : le chapeau ne passe jamais derrière la tête.
     this.hatMat = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.hat = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.465 * BILLBOARD_Y), this.hatMat);
+    this.hat = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.hatMat);
     this.hat.visible = false;
     this.hat.renderOrder = 2;
     this.bill.add(this.hat);
     // accessoire de visage (lunettes, moustache…) : visible de face et de profil
     this.accMat = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.acc = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.465 * BILLBOARD_Y), this.accMat);
+    this.acc = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.accMat);
     this.acc.visible = false;
     this.acc.renderOrder = 2;
     this.bill.add(this.acc);
@@ -152,34 +161,46 @@ export class PlayerSprite {
     this.acc.visible = true;
   }
 
-  /** Aperçu 2D (vestiaire) : personnage de face avec sweat, skin, chapeau et accessoire. */
-  preview(o: { hoodie: string; skin?: string; hat?: string; accessory?: string; aura?: string }, scale = 2): HTMLCanvasElement | null {
-    if (!this.ready) return null;
-    const f = this.meta.frames.front_0;
-    const color = o.hoodie === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 300) % RAINBOW.length] : o.hoodie;
-    const src = applySkin(recolor(this.img, color), o.skin);
-    const pad = 30;
+  /** Aperçu 2D (vestiaire) : personnage de face avec sweat, skin, chapeau et accessoire — mêmes règles d'ajustement qu'en jeu. */
+  async preview(o: { hoodie: string; skin?: string; hat?: string; accessory?: string; aura?: string; character?: string }, scale = 2): Promise<HTMLCanvasElement | null> {
+    if (!this.baseImg) return null;
+    const def = getCharacter(o.character ?? this.char.id);
+    const atlas = await characterAtlas(def, this.baseImg, this.baseMeta);
+    const f = atlas.meta.frames.front_0;
+    const hd = atlas.heads.front_0;
+    const color = def.kind === 'sprite' ? '#c8282a' : o.hoodie === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 300) % RAINBOW.length] : o.hoodie;
+    const src = applySkin(recolor(atlas.canvas, color), o.skin);
+    const [sx, sy] = def.scale ?? [1, 1];
+    const kx = scale * sx, ky = scale * sy;
+    const pad = 34;
     const c = document.createElement('canvas');
-    c.width = (f.w + pad * 2) * scale;
-    c.height = (f.h + pad * 1.4) * scale;
+    c.width = Math.round((f.w + pad * 2) * scale * 1.1);
+    c.height = Math.round((Math.max(f.h, 156) * sy + pad * 1.4) * scale);
     const x = c.getContext('2d')!;
-    x.imageSmoothingEnabled = false;
-    const ox = pad * scale, oy = pad * 1.2 * scale;
+    x.imageSmoothingEnabled = def.kind === 'sprite';
+    const ox = (c.width - f.w * kx) / 2, oy = c.height - f.h * ky - 8 * scale;
     if (o.aura && o.aura !== 'none') {
       x.strokeStyle = o.aura === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 200) % RAINBOW.length] : o.aura;
       x.lineWidth = 5 * scale; x.globalAlpha = 0.7;
-      x.beginPath(); x.ellipse(c.width / 2, oy + f.h * scale - 4 * scale, f.w * 0.55 * scale, 9 * scale, 0, 0, Math.PI * 2); x.stroke();
+      x.beginPath(); x.ellipse(ox + f.anchorX * f.w * kx, oy + f.h * ky - 3 * scale, f.w * 0.5 * kx, 8 * scale, 0, 0, Math.PI * 2); x.stroke();
       x.globalAlpha = 1;
     }
     x.globalAlpha = getSkin(o.skin)?.opacity ?? 1;
-    x.drawImage(src, f.x, f.y, f.w, f.h, ox, oy, f.w * scale, f.h * scale);
+    x.drawImage(src, f.x, f.y, f.w, f.h, ox, oy, f.w * kx, f.h * ky);
     x.globalAlpha = 1;
-    // chapeau / accessoire : mêmes proportions que dans le monde (0,62 m de large pour HEIGHT m de haut)
-    const px = (m: number) => (m / SCALE) * scale;
-    const cx = ox + f.anchorX * f.w * scale + px(0.02);
-    const hw = px(0.62), hh = px(0.465);
-    if (o.accessory && getAccessory(o.accessory)) x.drawImage(hatCanvas(o.accessory), cx - hw / 2, oy + px(ACC_DY) - hh / 2, hw, hh);
-    if (o.hat && getHat(o.hat)) x.drawImage(hatCanvas(o.hat), cx - hw / 2, oy + px(0.2 / BILLBOARD_Y) - hh / 2, hw, hh);
+    x.imageSmoothingEnabled = false;
+    const hx = ox + hd.cx * kx, top = oy + hd.top * ky;
+    if (o.accessory && getAccessory(o.accessory) && !def.sprite?.noFace) {
+      const wp = hd.w * 1.05;
+      x.drawImage(hatCanvas(o.accessory), hx - (wp * kx) / 2, top + ACC_EYE * hd.w * ky - (wp * 0.75 * ky) / 2, wp * kx, wp * 0.75 * ky);
+    }
+    if (o.hat && getHat(o.hat)) {
+      const fit = hatFit(o.hat);
+      const cv = hatCanvas(o.hat);
+      const wp = hd.w * fit.scale, hp = wp * 0.75;
+      const line = top + fit.sink * hd.w * ky;
+      x.drawImage(cv, hx + (fit.dx ?? 0) * hd.w * kx - (wp * kx) / 2, line - ((artBottomRow(cv) + 1) / 24) * hp * ky, wp * kx, hp * ky);
+    }
     return c;
   }
 
@@ -187,31 +208,53 @@ export class PlayerSprite {
   setHat(id: string | undefined): void {
     this.hatId = id ?? 'hat-aucun';
     if (!id || id === 'hat-aucun' || !getHat(id)) { this.hat.visible = false; return; }
-    const tex = toTexture(hatCanvas(id));
-    this.hatMat.map = tex;
+    const cv = hatCanvas(id);
+    this.hatBottom = artBottomRow(cv);
+    this.hatMat.map = toTexture(cv);
     this.hatMat.needsUpdate = true;
     this.hat.visible = true;
+    if (this.ready) this.setFrame(this.frameName, this.frameFlip);
   }
+
+  /** Personnage jouable (data/characters.ts) : reconstruit l'atlas, garde sweat, skin et chapeau. */
+  async setCharacter(id: string | undefined): Promise<void> {
+    const def = getCharacter(id);
+    this.char = def;
+    if (!this.baseImg) return;
+    const atlas = await characterAtlas(def, this.baseImg, this.baseMeta);
+    if (this.char !== def) return; // changé entre-temps
+    this.img = atlas.canvas;
+    this.meta = atlas.meta;
+    this.heads = atlas.heads;
+    [this.sx, this.sy] = def.scale ?? [1, 1];
+    this.variants.forEach((t) => t.dispose());
+    this.variants.clear();
+    this.ready = true;
+    this.setHoodie(this.hoodie);
+    this.setFrame(this.frameName, this.frameFlip);
+  }
+
+  get characterId() { return this.char.id; }
 
   async load(): Promise<void> {
     const base = import.meta.env.BASE_URL;
-    this.meta = await (await fetch(`${base}assets/player/atlas.json`)).json();
-    this.img = await new Promise((res, rej) => {
+    this.baseMeta = await (await fetch(`${base}assets/player/atlas.json`)).json();
+    this.baseImg = await new Promise((res, rej) => {
       const i = new Image();
       i.onload = () => res(i);
       i.onerror = rej;
       i.src = `${base}assets/player/atlas.png`;
     });
-    this.ready = true;
-    this.setHoodie(this.hoodie);
-    this.setFrame('front_0', false);
+    await this.setCharacter(this.char.id);
   }
 
   private variant(color: string): THREE.Texture {
     const key = `${color}|${this.skin}`;
     let t = this.variants.get(key);
     if (!t) {
-      t = toTexture(applySkin(recolor(this.img, color), this.skin));
+      // les personnages "sprite" (pingouin, Hacker, Robot) gardent leurs couleurs : seul le skin s'applique
+      const src = this.char.kind === 'sprite' ? recolor(this.img, '#c8282a') : recolor(this.img, color);
+      t = toTexture(applySkin(src, this.skin));
       this.variants.set(key, t);
     }
     return t;
@@ -240,23 +283,41 @@ export class PlayerSprite {
   private setFrame(name: string, flip: boolean, bob = 0): void {
     const f = this.meta.frames[name];
     if (!f || !this.mat.map) return;
+    this.frameName = name;
+    this.frameFlip = flip;
     const tex = this.mat.map;
     tex.repeat.set(f.w / this.meta.width, f.h / this.meta.height);
     tex.offset.set(f.x / this.meta.width, 1 - (f.y + f.h) / this.meta.height);
-    const w = f.w * SCALE;
-    const h = f.h * SCALE * BILLBOARD_Y;
+    // taille monde d'un pixel de la frame
+    const pxX = SCALE * this.sx;
+    const pxY = SCALE * this.sy * BILLBOARD_Y;
+    const w = f.w * pxX;
+    const h = f.h * pxY;
     const s = flip ? -1 : 1;
     this.mesh.scale.set(w * s, h, 1);
     this.mesh.position.set(-f.anchorX * w * s, bob, 0);
-    // Chapeau posé sur le haut de la tête (le haut de la frame = haut des cheveux).
-    // Correctif : il était placé DERRIÈRE le sprite pour les frames de dos (marche vers le haut) et disparaissait.
-    this.hat.position.set(0.02 * s, bob + h - 0.2, 0.04);
-    this.hat.scale.x = s;
-    // accessoire : de face au centre, de profil décalé vers l'avant ; masqué de dos
+    const hd = this.heads[name] ?? { top: 0, cx: f.w * f.anchorX, w: 34 };
+    const headX = (hd.cx - f.anchorX * f.w) * pxX * s;
+    const topY = bob + h - hd.top * pxY;
+    // Chapeau ajusté à la tête mesurée de chaque frame (largeur, hauteur du crâne, centre) ;
+    // toujours devant le sprite (z > 0), y compris de dos, pour ne jamais disparaître.
+    if (this.hat.visible) {
+      const fit = hatFit(this.hatId);
+      const wp = hd.w * fit.scale; // largeur du canvas 32 px, en pixels de frame
+      const ww = wp * pxX, wh = wp * (24 / 32) * pxY;
+      const lineY = topY - fit.sink * hd.w * pxY;
+      this.hat.scale.set(ww * s, wh, 1);
+      this.hat.position.set(headX + (fit.dx ?? 0) * hd.w * pxX * s, lineY - wh / 2 + ((this.hatBottom + 1) / 24) * wh, 0.05);
+    }
+    // accessoire de visage : de face au centre, de profil décalé vers l'avant et rétréci ; masqué de dos
     const side = name.startsWith('side') || name.startsWith('attack') || name.startsWith('hit');
-    this.acc.visible = !!this.accMat.map && !name.startsWith('back');
-    this.acc.position.set((side ? 0.09 : 0.02) * s, bob + h - ACC_DY * BILLBOARD_Y, 0.05);
-    this.acc.scale.x = side ? s * 0.6 : s;
+    this.acc.visible = !!this.accMat.map && !name.startsWith('back') && !this.char.sprite?.noFace;
+    if (this.acc.visible) {
+      const wp = hd.w * 1.05;
+      const ww = wp * pxX, wh = wp * (24 / 32) * pxY;
+      this.acc.scale.set(ww * s * (side ? 0.62 : 1), wh, 1);
+      this.acc.position.set(headX + (side ? 0.2 * hd.w * pxX * s : 0), topY - ACC_EYE * hd.w * pxY, 0.06);
+    }
   }
 
   play(mode: 'attack' | 'hit', dirX?: number): void {
@@ -298,6 +359,8 @@ export class PlayerSprite {
     }
     this.mode = moving ? 'walk' : 'idle';
     if (moving) this.animT += dt;
+    // personnages sans animation de marche dédiée : dandinement / balancement
+    if (this.char.kind === 'sprite') this.bill.rotation.z = moving ? Math.sin(this.animT * (this.char.sprite?.waddle ? 14 : 9)) * (this.char.sprite?.waddle ? 0.12 : 0.05) : 0;
     const step = Math.floor(this.animT * 8);
     const bob = moving ? Math.abs(Math.sin(this.animT * 12)) * 0.07 : 0;
     const { x, y } = this.facing;

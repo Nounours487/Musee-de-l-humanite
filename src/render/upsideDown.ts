@@ -11,7 +11,7 @@ function flippedSign(text: string): THREE.Texture {
   ctx.rotate(Math.PI);
   ctx.fillStyle = 'rgba(20,40,80,0.9)'; ctx.fillRect(0, 0, 256, 48);
   ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 252, 44);
-  ctx.fillStyle = '#ffe2a0'; ctx.font = 'bold 22px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffe2a0'; ctx.font = '600 22px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(text, 128, 25);
   return toTexture(c);
 }

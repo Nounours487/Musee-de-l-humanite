@@ -24,6 +24,7 @@ import { walletHud } from './hudCommon';
 import { MECHANIC_INTRO, penguinMesh, penguinSay, penguinTalk, TOPICS } from './penguin';
 import { grantHat, HatSpawner, ROOM_HATS } from './hats';
 import { vendorNpc } from './vendor';
+import { seatedVisitor, type Visitor } from './visitors';
 import type { GameApi, Interactable, SceneHandle } from './types';
 
 const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
@@ -174,11 +175,26 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
   const shell = buildShell({ backDoor: true, frontDoor: true, ...(special2013 ? { leftColor: WALLS_2013[0], rightColor: WALLS_2013[1] } : {}) });
   const g = shell.group;
   const colliders = shell.colliders;
-  for (const [x, z, ax] of [[-0.2, -2.1, true], [3.0, 0.2, true], [0.6, 3.3, true]] as const) {
+  const ROOM_BENCHES = [[-0.2, -2.1, true], [3.0, 0.2, true], [0.6, 3.3, true]] as const;
+  for (const [x, z, ax] of ROOM_BENCHES) {
     const b = bench(x, z, ax);
     g.add(b.mesh);
     colliders.push(b.box);
   }
+  // Visiteurs assis sur les bancs, tournés vers la réussite exposée la plus proche (1 à 3 par salle, toujours les mêmes)
+  const vrnd = makeRng(index * 7919 + 17);
+  const visitors: Visitor[] = [];
+  ROOM_BENCHES.forEach(([bx, bz], bi) => {
+    if (vrnd() < 0.3 && bi > 0) return;
+    const seats = vrnd() < 0.35 ? [-0.45, 0.45] : [vrnd() < 0.5 ? -0.42 : 0.42];
+    for (const off of seats) {
+      const sx = bx + off, sz = bz;
+      const near = EXHIBIT_SLOTS.reduce((a, e) => (Math.hypot(e[0] - sx, e[1] - sz) < Math.hypot(a[0] - sx, a[1] - sz) ? e : a));
+      const v = seatedVisitor(sx, sz, V(near[0], near[1]), index * 101 + bi * 13 + Math.round(off * 10), () => game.playerPos, room.year);
+      g.add(v.group);
+      visitors.push(v);
+    }
+  });
   g.add(rug(-2.4, -3.6, 2.0, 1.3, special2013 ? '#1a2a3a' : '#8a2a24', special2013 ? '#b81e24' : '#d8a050'));
   g.add(rug(3.8, 4.3, 1.9, 1.2, special2013 ? '#1a2a3a' : '#4a6a34', special2013 ? '#b81e24' : '#c8b060'));
   const decor2013 = special2013 ? decorate2013(g, () => game.playerPos) : null;
@@ -292,7 +308,7 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
     spawn: from === 'front' ? SPAWN_FRONT.clone() : SPAWN_BACK.clone(),
     spawnFacing: from === 'front' ? { x: 0.5, y: 0.8 } : { x: -0.5, y: -0.8 },
     flipped: upsideDown,
-    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); peng?.update(t); decor2013?.(t); roomHats.update(t); void dt; },
+    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); visitors.forEach((v) => v.update(t, dt)); peng?.update(t); decor2013?.(t); roomHats.update(t); },
     onKey: (code) => {
       if (code === 'KeyT' && mech.id === 'collecte') {
         if (store.data.cards.includes(index)) { game.ui.toast('Carte déjà trouvée ici.'); return; }

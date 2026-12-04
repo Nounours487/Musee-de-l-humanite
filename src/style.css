@@ -263,3 +263,97 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 .cos-card:hover { border-color: #ffe2a0; transform: translateY(-2px); }
 .cos-card { transition: transform .1s; }
 @media (max-width: 640px) { .wardrobe { grid-template-columns: 1fr; } .wardrobe-stage { position: static; } }
+
+/* =====================================================================
+   Typographie lisible (Nunito pour le texte, Fredoka pour les titres)
+   Contraste renforcé : plus de texte "atténué" par opacité, fonds plus opaques.
+   ===================================================================== */
+:root {
+  --font-body: 'Nunito Variable', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-title: 'Fredoka', 'Nunito Variable', system-ui, sans-serif;
+  --text: #fff6e2;
+  --text-dim: #e2cfa6;
+  font-family: var(--font-body);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+html, body { color: var(--text); }
+button, input, select, textarea { font-family: var(--font-body); }
+.muted { opacity: 1; color: var(--text-dim); }
+.small { font-size: 0.88em; line-height: 1.4; }
+b, strong { font-weight: 800; }
+
+/* HUD */
+.hud-left, .hud-right { background: rgba(20, 11, 5, 0.93); line-height: 1.5; font-size: 15px; text-shadow: 0 1px 0 #000; padding: 10px 14px; border-radius: 8px; }
+.hud-left b { font-family: var(--font-title); font-weight: 600; font-size: 1.08em; letter-spacing: .01em; color: #ffe8b0; }
+.museum-name { font-family: var(--font-title); font-weight: 500; font-size: 0.78em; letter-spacing: 0.14em; color: #f0c860; }
+.room-num { font-family: var(--font-title); font-weight: 600; font-size: 2.6em; color: #fff0c0; text-shadow: 0 3px 0 #000, 0 0 14px #ffcf5a66; }
+.room-total { font-family: var(--font-title); font-weight: 500; font-size: 1.15em; color: #f0c860; }
+.room-year { font-family: var(--font-title); font-weight: 600; font-size: 1.6em; letter-spacing: .02em; }
+.ptc, .wallet { font-family: var(--font-title); font-weight: 600; letter-spacing: .02em; }
+.bar > span { font-size: 12.5px; font-weight: 800; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000; }
+
+/* Invites, toasts */
+#prompt { font-family: var(--font-title); font-weight: 500; font-size: 16px; letter-spacing: .02em; padding: 6px 12px; background: rgba(20, 11, 5, 0.95); color: #fff6e2; }
+.toast { font-weight: 700; font-size: 15px; background: rgba(20, 11, 5, 0.97); padding: 9px 18px; text-shadow: 0 1px 0 #000; }
+
+/* Fenêtres */
+.modal { background: linear-gradient(#3e2314, #24130a); }
+.modal-title { font-family: var(--font-title); font-weight: 600; font-size: 1.35em; letter-spacing: .01em; color: #ffe8b0; text-shadow: 0 2px 0 #000; }
+.modal-body { font-size: 1.02em; line-height: 1.6; letter-spacing: 0.005em; }
+.modal-body h3, .shop h3 { font-family: var(--font-title); font-weight: 600; letter-spacing: .02em; color: #ffe2a0; }
+.btn { font-family: var(--font-title); font-weight: 500; font-size: 1.02em; letter-spacing: .02em; color: #fff6e2; text-shadow: 0 1px 0 #0008; padding: 9px 16px; }
+.btn.primary { background: #a8622c; }
+
+/* Pingouin */
+.penguin-text { font-size: 1.14em; line-height: 1.6; color: var(--text); }
+.penguin-col b, .penguin-text b { color: #ffe08a; }
+
+/* Mécaniques : quiz, anagramme, memory, simon, datation, deckbuilder */
+.question { font-family: var(--font-title); font-weight: 600; font-size: 1.28em; line-height: 1.35; color: #fff0c8; }
+.btn.choice { font-family: var(--font-body); font-weight: 700; font-size: 1.04em; line-height: 1.35; padding: 11px 14px; letter-spacing: 0; }
+.feedback { font-weight: 800; font-size: 1.04em; }
+.feedback.good { color: #9dffb0; }
+.feedback.bad { color: #ffa196; }
+.letter { font-family: var(--font-title); font-weight: 600; font-size: 1.8em; color: #2a1608; }
+.text-input { font-family: var(--font-title); font-weight: 500; letter-spacing: .08em; color: #fff6e2; }
+.memory-tile .front span { font-size: 0.86em; font-weight: 700; line-height: 1.25; }
+.simon-pad span { font-size: 0.82em; font-weight: 700; }
+.big-year { font-family: var(--font-title); font-weight: 600; }
+.db-card { font-family: var(--font-body); }
+.db-cname { font-family: var(--font-title); font-weight: 600; font-size: 0.98em; }
+.db-cat { font-size: 0.78em; opacity: 1; color: #6a4a28; font-weight: 700; }
+.db-ctext { font-size: 0.88em; line-height: 1.35; }
+.db-log { font-size: 0.9em; opacity: 1; color: var(--text-dim); }
+.tag { font-weight: 700; }
+
+/* Casino, boutique, vestiaire */
+.croupier-bubble, .vendor-say { font-size: 0.98em; font-weight: 700; line-height: 1.4; color: #24140a; }
+.cfx-amount, .cfx-label, .buy-float, .shop-card.bought::after { font-family: var(--font-title) !important; font-weight: 600 !important; }
+.shop-card-name, .stage-name { font-family: var(--font-title); font-weight: 600; font-size: 1em; }
+.shop-card-desc { font-size: 0.86em; color: var(--text-dim); }
+.stat { font-size: 11.5px; font-weight: 700; grid-template-columns: 70px 1fr; }
+.price-tag, .owned-badge, .qty { font-family: var(--font-title); font-weight: 600; }
+.price-tag { font-size: 13px; }
+.cos { font-size: 0.95em; line-height: 1.35; font-weight: 700; }
+.rarity { font-family: var(--font-title); font-weight: 600; letter-spacing: .04em; }
+
+/* Écran titre */
+#title-screen h1, #title-screen .title { font-family: var(--font-title); font-weight: 600; }
+.title-sub, .title-years { font-family: var(--font-title); font-weight: 600; }
+.title-sub { font-size: 0.95em; }
+.title-inner p { font-size: 1.15em; line-height: 1.55; }
+
+/* Personnages jouables */
+.char-thumb { height: 110px; display: grid; place-items: end center; border-radius: 8px; margin-bottom: 6px;
+  background: radial-gradient(ellipse at 50% 90%, #ffd86a2a, transparent 65%), #0005; overflow: hidden; }
+.char-canvas { height: 104px; width: auto; image-rendering: pixelated; }
+.char-canvas.mystery { filter: brightness(0) drop-shadow(0 0 2px #d9b25a); }
+.char-name { font-family: var(--font-title); font-weight: 600; font-size: 1.08em; color: #ffe8b0; }
+.char-perk { display: inline-block; margin: 3px 0 4px; padding: 1px 8px; border-radius: 10px; background: #2f7a3c; color: #eaffef; font-size: 0.8em; font-weight: 800; }
+.stage-title { font-family: var(--font-title); font-weight: 600; font-size: 1.1em; }
+.stage-perk { margin-top: 3px; font-family: var(--font-body); font-weight: 800; font-size: 0.82em; color: #9dffb0; }
+.wardrobe-list .tabs { flex-wrap: nowrap; }
+.wardrobe-list .tabs .btn.tab { flex: 1 1 0; min-width: 0; padding: 7px 4px; font-size: .82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

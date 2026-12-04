@@ -210,9 +210,9 @@ export function placeholderImage(a: Pick<Achievement, 'id' | 'title' | 'category
   drawIcon(ctx, a.category, 128, 100);
   ctx.fillStyle = '#fff6e0';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 22px Georgia, serif';
+  ctx.font = '600 22px Fredoka, sans-serif';
   wrapText(ctx, a.title, 128, 178, 230, 26);
-  ctx.font = '14px Georgia, serif';
+  ctx.font = '700 14px "Nunito Variable", sans-serif';
   ctx.fillText(a.category.toUpperCase(), 128, 236);
   placeholderCache.set(key, c);
   return c;
@@ -240,17 +240,27 @@ export function achievementImageUrl(a: Achievement): string {
   return a.image ? import.meta.env.BASE_URL + a.image : placeholderImage(a).toDataURL();
 }
 
-export function labelTexture(text: string, color = '#f4e2b0', bg = 'rgba(40,20,10,0.85)'): THREE.Texture {
-  const [c, ctx] = canvas(256, 48);
+export function labelTexture(text: string, color = '#fff0c8', bg = 'rgba(32,16,8,0.92)'): THREE.Texture {
+  // haute résolution + police lisible (Fredoka), taille réduite automatiquement si le texte est long
+  const [c, ctx] = canvas(512, 96);
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 48);
-  ctx.strokeStyle = '#c9a24a';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(2, 2, 252, 44);
-  ctx.fillStyle = color;
-  ctx.font = 'bold 22px Georgia, serif';
+  ctx.fillRect(0, 0, 512, 96);
+  ctx.strokeStyle = '#d9b25a';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 506, 90);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 25);
-  return toTexture(c);
+  let size = 48;
+  ctx.font = `600 ${size}px Fredoka, sans-serif`;
+  while (ctx.measureText(text).width > 470 && size > 20) { size -= 2; ctx.font = `600 ${size}px Fredoka, sans-serif`; }
+  ctx.fillStyle = '#000a';
+  ctx.fillText(text, 257, 52);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 256, 49);
+  const t = toTexture(c);
+  t.magFilter = THREE.LinearFilter; // texte : filtrage lissé (pas de pixels crénelés)
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  return t;
 }

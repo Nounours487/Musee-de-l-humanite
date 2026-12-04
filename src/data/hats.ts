@@ -14,6 +14,39 @@ export interface HatDef {
   draw: (ctx: CanvasRenderingContext2D) => void;
 }
 
+/**
+ * Ajustement d'un chapeau sur la tête (mesurée automatiquement à chaque frame) :
+ *  - scale : largeur du dessin (32 px) en largeurs de tête
+ *  - sink  : où se pose le bas du chapeau, sous le haut du crâne, en largeurs de tête
+ *  - dx    : décalage horizontal (vers l'avant), en largeurs de tête
+ */
+export interface HatFit { scale: number; sink: number; dx?: number }
+const DEFAULT_FIT: HatFit = { scale: 1.6, sink: 0.4 };
+const FITS: Record<string, HatFit> = {
+  'hat-casquette': { scale: 1.55, sink: 0.42, dx: 0.06 },
+  'hat-bonnet': { scale: 1.45, sink: 0.52 },
+  'hat-beret': { scale: 1.5, sink: 0.3 },
+  'hat-paille': { scale: 1.85, sink: 0.36 },
+  'hat-hautdeforme': { scale: 1.5, sink: 0.3 },
+  'hat-cowboy': { scale: 1.75, sink: 0.36 },
+  'hat-astronaute': { scale: 1.75, sink: 1.2 },
+  'hat-pirate': { scale: 1.7, sink: 0.36 },
+  'hat-couronne': { scale: 1.35, sink: 0.24 },
+  'hat-pingouin': { scale: 1.55, sink: 0.58 },
+  'hat-toque': { scale: 1.45, sink: 0.32 },
+  'hat-sorcier': { scale: 1.6, sink: 0.32 },
+  'hat-viking': { scale: 1.6, sink: 0.5 },
+  'hat-aureole': { scale: 1.3, sink: -0.22 },
+};
+export const hatFit = (id: string): HatFit => FITS[id] ?? DEFAULT_FIT;
+
+/** Dernière rangée opaque du dessin (le bord inférieur du chapeau), sur 24. */
+export function artBottomRow(c: HTMLCanvasElement): number {
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  for (let y = c.height - 1; y >= 0; y--) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 0) return y;
+  return c.height - 1;
+}
+
 type P = (c: string, x: number, y: number, w?: number, h?: number) => void;
 const painter = (ctx: CanvasRenderingContext2D): P => (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
 

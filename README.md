@@ -65,6 +65,20 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 
 Chaque attaque spéciale affiche d'abord un avertissement (ligne ou cercle rouge, ombre, flèche au sol, trou signalé en vert) avant de frapper. Code : `src/boss/hazards.ts`, et les listes `patterns` dans `src/data/bosses.ts`.
 
+### Personnages jouables (onglet « Personnages » du vestiaire)
+| Personnage | Apparence | Bonus | Déblocage |
+|---|---|---|---|
+| Max | le visiteur d'origine | aucun (polyvalent) | gratuit |
+| Inès | peau foncée, coupe afro | +1 cœur en combat | gratuit |
+| Léo | petit, roux | vitesse +12 % | gratuit |
+| Léa | cheveux longs | bouclier +35 % | 40 PTC |
+| Hugo | grand, chignon, lunettes noires, barbe | cadence de tir +18 % | 60 PTC |
+| Kernel | la mascotte, se dandine | vitesse +8 % | écouter ses 10 sujets |
+| Le Hacker | sprite du boss | cadence de tir +18 % | battre le Hacker |
+| Robot Chevalier | sprite du boss | +1 cœur en combat | battre le Robot |
+
+Données : `src/data/characters.ts`, atlas générés dans `src/render/characterAtlas.ts`. Les chapeaux et accessoires se calent automatiquement sur la tête mesurée de chaque frame (réglages par chapeau : `FITS` dans `src/data/hats.ts`).
+
 ### Vestiaire
 Onglets **Skins** (9, changent tout le corps : Rétro 8-bit, Zombie, Glace, Fantôme, Ombre, Robot métal, Néon, Statue dorée), **Sweats**, **Chapeaux** (10 secrets + 4 en vente), **Accessoires** (lunettes, moustache, monocle, visière) et **Auras** (dont l'arc-en-ciel), avec un aperçu du personnage en direct (survoler = essayer). Données : `src/data/skins.ts`, `src/data/hats.ts`, `src/data/cosmetics.ts`.
 

@@ -79,7 +79,7 @@ export function vendorNpc(x: number, z: number, playerPos: () => THREE.Vector3) 
     bctx.clearRect(0, 0, 160, 40);
     bctx.fillStyle = '#f4ecd8'; bctx.beginPath(); bctx.roundRect(2, 2, 156, 30, 8); bctx.fill();
     bctx.beginPath(); bctx.moveTo(74, 32); bctx.lineTo(86, 32); bctx.lineTo(80, 39); bctx.fill();
-    bctx.fillStyle = '#2a1a10'; bctx.font = 'bold 15px Georgia, serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
+    bctx.fillStyle = '#2a1a10'; bctx.font = '600 15px Fredoka, sans-serif'; bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
     bctx.fillText(text, 80, 17);
     btex.needsUpdate = true;
   };

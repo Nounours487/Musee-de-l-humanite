@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { BOSSES } from '../data/bosses';
+import { perkValue } from '../data/characters';
 import { COSMETICS } from '../data/cosmetics';
 import { getArmor, getWeapon, WEAPONS } from '../data/equipment';
 import type { BossDef, BossPattern, BossPose } from '../data/types';
@@ -129,12 +130,14 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     bullets.push({ mesh: m, vel, life, friendly, damage });
   }
 
-  const maxHearts = BASE_HEARTS + store.data.bonusHearts;
+  const charId = store.data.equipped.character;
+  const maxHearts = BASE_HEARTS + store.data.bonusHearts + perkValue(charId, 'heart', 0);
+  const guardMax = GUARD_MAX * perkValue(charId, 'guard', 1);
   // PV du joueur en demi-cœurs
   let hp = maxHearts * 2;
   const maxHp = maxHearts * 2;
   // bouclier actif du joueur
-  let guard = GUARD_MAX;
+  let guard = guardMax;
   let guardBroken = false;
   let guarding = false;
   const armor = getArmor(store.data.armor);
@@ -343,15 +346,15 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         guard = Math.max(0, guard - dt);
         if (guard <= 0) { guardBroken = true; guarding = false; game.ui.toast('🛡️ Bouclier épuisé : il se recharge…', 'bad'); }
       } else {
-        guard = Math.min(GUARD_MAX, guard + (GUARD_MAX / GUARD_RECHARGE) * dt);
-        if (guardBroken && guard >= GUARD_MAX * 0.5) guardBroken = false;
+        guard = Math.min(guardMax, guard + (guardMax / GUARD_RECHARGE) * dt);
+        if (guardBroken && guard >= guardMax * 0.5) guardBroken = false;
       }
       guardMesh.visible = guarding;
       guardMesh.position.set(game.playerPos.x, 0.9, game.playerPos.z);
       guardMat.opacity = 0.25 + 0.12 * Math.sin(t * 20);
       const s = guarding ? null : game.input.shoot();
       if (s && fireCd <= 0) {
-        fireCd = weapon.cooldown;
+        fireCd = weapon.cooldown * perkValue(charId, 'fire', 1);
         const dir = screenToWorld(s.x, s.y).normalize();
         for (let k = 0; k < weapon.pellets; k++) {
           const ang = weapon.pellets > 1 ? -weapon.spread / 2 + (k / (weapon.pellets - 1)) * weapon.spread : (Math.random() - 0.5) * weapon.spread;
@@ -496,7 +499,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       <div class="bar red boss"><div style="width:${Math.max(0, (bossHp / def.hp) * 100)}%"></div><span>${Math.max(0, bossHp)} / ${def.hp}</span></div>
       ${sh && shieldHp > 0 ? `<div class="bar shield"><div style="width:${(shieldHp / sh.hp) * 100}%"></div><span>🛡️ Bouclier ${shieldHp} / ${sh.hp}</span></div>` : ''}
       ${stun > 0 ? '<div class="feedback good">💫 Étourdi : dégâts ×2 !</div>' : ''}
-      <div class="bar guard ${guardBroken ? 'broken' : ''}"><div style="width:${(guard / GUARD_MAX) * 100}%"></div><span>🛡️ Bouclier (Espace)${guardBroken ? ' : recharge…' : ''}</span></div>
+      <div class="bar guard ${guardBroken ? 'broken' : ''}"><div style="width:${(guard / guardMax) * 100}%"></div><span>🛡️ Bouclier (Espace)${guardBroken ? ' : recharge…' : ''}</span></div>
       <div class="hearts">${heartsHtml()}${shields ? ' ' + '🛡️'.repeat(shields) : ''}</div>
       <div class="small">${weapon.icon} ${weapon.name} · 🩹×${store.itemCount('bandage')}${store.itemCount('trousse') ? ` · 🧰×${store.itemCount('trousse')}` : ''}</div></div>${walletHud(store)}`,
   };

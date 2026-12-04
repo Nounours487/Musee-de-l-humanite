@@ -14,7 +14,7 @@ function canvasTex(c: HTMLCanvasElement, nearest = false) {
 }
 
 /** Texte néon (lettres lumineuses avec halo). */
-function neonText(text: string, color: string, w = 512, h = 128, font = 'bold 72px "Trebuchet MS", sans-serif') {
+function neonText(text: string, color: string, w = 512, h = 128, font = '600 72px Fredoka, sans-serif') {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const x = c.getContext('2d')!;
@@ -95,7 +95,7 @@ export function neonMachine(x: number, z: number, color: string, label: string):
   arch.position.y = 1.55;
   g.add(arch);
   // enseigne néon (billboard)
-  const signTex = canvasTex(neonText(label, color, 512, 112, 'bold 54px "Trebuchet MS", sans-serif'));
+  const signTex = canvasTex(neonText(label, color, 512, 112, '600 54px Fredoka, sans-serif'));
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.33), new THREE.MeshBasicMaterial({ map: signTex, transparent: true, depthWrite: false }));
   sign.position.set(0, 2.3, 0.1);
   sign.scale.y = BILLBOARD_Y;
@@ -203,7 +203,7 @@ export function casinoAmbience(g: THREE.Group): Animated {
     }
     sx.shadowBlur = 0;
     const col = NEON[Math.floor(phase / 4) % NEON.length];
-    sx.drawImage(neonText('CASINO', col, 640, 180, 'bold 108px "Trebuchet MS", sans-serif'), 0, -4);
+    sx.drawImage(neonText('CASINO', col, 640, 180, '600 108px Fredoka, sans-serif'), 0, -4);
     signTex.needsUpdate = true;
   };
   drawSign(0);
