@@ -14,22 +14,39 @@ OUT = "public/assets/bosses"
 H = 320  # hauteur finale (px)
 
 
-def remove_bg(img, thr=42):
+def _grow(m):
+    g = m.copy()
+    g[1:, :] |= m[:-1, :]; g[:-1, :] |= m[1:, :]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]
+    return g
+
+
+def remove_bg(img, thr=42, seal=0):
+    """Fond noir relié aux bords → transparent.
+    seal > 0 : épaissit d'abord les contours non noirs de `seal` px pour boucher les fuites
+    (personnages vêtus de noir, comme le Hacker), puis rend la bande ajoutée au fond."""
     arr = np.array(img.convert("RGB")).astype(int)
-    dark = arr.max(axis=2) < thr
+    dark0 = arr.max(axis=2) < thr
+    wall = ~dark0
+    for _ in range(seal):
+        wall = _grow(wall)
+    dark = ~wall
     bg = np.zeros_like(dark)
     bg[0, :] = dark[0, :]; bg[-1, :] = dark[-1, :]; bg[:, 0] = dark[:, 0]; bg[:, -1] = dark[:, -1]
     while True:
-        g = bg.copy()
-        g[1:, :] |= bg[:-1, :]; g[:-1, :] |= bg[1:, :]; g[:, 1:] |= bg[:, :-1]; g[:, :-1] |= bg[:, 1:]
-        g &= dark
+        g = _grow(bg) & dark
         if (g == bg).all():
             break
         bg = g
+    for _ in range(seal):
+        bg = _grow(bg) & dark0
     alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
     rgba = img.convert("RGB").copy()
     rgba.putalpha(alpha)
     return rgba
+
+
+# Réglages par boss : (seuil du noir, épaisseur de colmatage). Le Hacker porte un sweat noir.
+SETTINGS = {"hacker": (30, 4)}
 
 
 def crop_alpha(im, pad=4):
@@ -43,7 +60,8 @@ for b in BOSSES:
     for p in POSES:
         im = Image.open(f"docs/references/bosses/{b}_{p}.jpg")
         im.thumbnail((600, 600))
-        im = crop_alpha(remove_bg(im))
+        thr, seal = SETTINGS.get(b, (42, 0))
+        im = crop_alpha(remove_bg(im, thr, seal))
         w = round(im.width * H / im.height)
         im.resize((w, H), Image.LANCZOS).save(f"{OUT}/{b}_{p}.png", optimize=True)
         print(b, p, w, H)

@@ -15,6 +15,13 @@ interface Bullet { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; friendly:
 
 const ARENA = HALF - 0.5;
 const BASE_HEARTS = 5;
+/** Dégâts d'un coup de boss, en demi-cœurs (1 = un demi-cœur). */
+const DAMAGE = 1;
+/** Facteur de vitesse des projectiles ennemis (rééquilibrage : plus lents). */
+const BULLET_SPEED = 0.75;
+/** Bouclier du joueur (touche Espace) : durée max de maintien (s) et temps de recharge complète (s). */
+const GUARD_MAX = 2.0;
+const GUARD_RECHARGE = 4.0;
 
 const POSES: BossPose[] = ['repos', 'attaque1', 'attaque2', 'touche'];
 
@@ -121,7 +128,13 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
   };
 
   const maxHearts = BASE_HEARTS + store.data.bonusHearts;
-  let hearts = maxHearts;
+  // PV du joueur en demi-cœurs
+  let hp = maxHearts * 2;
+  const maxHp = maxHearts * 2;
+  // bouclier actif du joueur
+  let guard = GUARD_MAX;
+  let guardBroken = false;
+  let guarding = false;
   const armor = getArmor(store.data.armor);
   let shields = armor.shields;
   let weapon = getWeapon(store.data.weapon);
@@ -144,6 +157,10 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     shieldGroup.visible = false;
     bossGroup.add(shieldGroup);
   }
+  const guardMat = new THREE.MeshBasicMaterial({ color: '#7ad7ff', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+  const guardMesh = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 10), guardMat);
+  guardMesh.visible = false;
+  g.add(guardMesh);
   const raiseShield = () => {
     if (!sh) return;
     shieldHp = sh.hp;
@@ -176,13 +193,13 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         const off = Math.random() * Math.PI;
         for (let i = 0; i < n; i++) {
           const a = off + (i / n) * Math.PI * 2;
-          spawnBullet(o, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(3.6), false);
+          spawnBullet(o, new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(3.6 * BULLET_SPEED), false);
         }
         break;
       }
       case 'aimed': {
         const d = toPlayer();
-        for (const s of [-0.28, 0, 0.28]) spawnBullet(o, d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s).multiplyScalar(5.2), false);
+        for (const s of [-0.28, 0, 0.28]) spawnBullet(o, d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s).multiplyScalar(5.2 * BULLET_SPEED), false);
         break;
       }
       case 'spiral': spiral = 1.8; break;
@@ -192,7 +209,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
           const fromLeft = i % 2 === 0;
           const t = -ARENA + Math.random() * ARENA * 2;
           spawnBullet(fromLeft ? new THREE.Vector3(-ARENA, 0, t) : new THREE.Vector3(t, 0, -ARENA),
-            fromLeft ? new THREE.Vector3(3 + Math.random(), 0, 0) : new THREE.Vector3(0, 0, 3 + Math.random()), false);
+            fromLeft ? new THREE.Vector3((3 + Math.random()) * BULLET_SPEED, 0, 0) : new THREE.Vector3(0, 0, (3 + Math.random()) * BULLET_SPEED), false);
         }
         break;
     }
@@ -200,19 +217,20 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
 
   const hurtPlayer = () => {
     if (invuln > 0 || over) return;
+    if (guarding) { audio.sfx('click'); return; }
     invuln = 1.1;
     if (armor.dodge && Math.random() < armor.dodge) { game.ui.toast('💨 Esquivé !', 'good'); return; }
     audio.sfx('hit');
     game.player.play('hit');
     if (shields > 0) { shields--; return; }
-    hearts--;
-    if (hearts <= 0 && store.useItem('trousse')) {
-      hearts = 2;
+    hp -= DAMAGE;
+    if (hp <= 0 && store.useItem('trousse')) {
+      hp = 4;
       invuln = 2;
       game.ui.toast('🧰 Trousse de réanimation : vous vous relevez !', 'good');
       return;
     }
-    if (hearts <= 0) {
+    if (hp <= 0) {
       over = true;
       store.data.bonusHearts = 0;
       store.save();
@@ -240,7 +258,11 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     await game.goTo({ kind: 'casino', boss: bossIndex }, 'front');
   };
 
-  const heartsHtml = () => '❤️'.repeat(Math.max(0, hearts)) + '🖤'.repeat(Math.max(0, maxHearts - hearts));
+  const heartsHtml = () => {
+    let out = '';
+    for (let i = 0; i < maxHearts; i++) { const v = hp - i * 2; out += v >= 2 ? '❤️' : v === 1 ? '💔' : '🖤'; }
+    return out;
+  };
 
   return {
     group: g, colliders: shell.colliders, interactables: [], combat: true,
@@ -258,7 +280,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         beginFight();
         return;
       }
-      await game.ui.alert(`👹 ${def.name}`, `<i>${def.subtitle}</i><br><br>${def.lore}<br><br><b>ZQSD</b> : se déplacer · <b>Flèches</b> : tirer · <b>1–5</b> : changer d'arme · <b>B</b> : bandage<br>Vous avez ${maxHearts} cœurs${shields ? ` et ${shields} 🛡️` : ''}. Évitez les projectiles !${sh ? '<br><br>⚠️ <b>Bouclier</b> : le Robot Chevalier protège son flanc tourné vers vous. Tournez autour de lui pour frapper dans son dos, ou brisez le bouclier pour l\'étourdir !' : ''}`, 'Combattre !');
+      await game.ui.alert(`👹 ${def.name}`, `<i>${def.subtitle}</i><br><br>${def.lore}<br><br><b>ZQSD</b> : se déplacer · <b>Flèches</b> : tirer · <b>Espace</b> (maintenir) : bouclier qui pare les projectiles · <b>1–5</b> : changer d'arme · <b>B</b> : bandage<br>Vous avez ${maxHearts} cœurs${shields ? ` et ${shields} 🛡️` : ''} ; chaque coup retire un demi-cœur. Évitez les projectiles !${sh ? '<br><br>⚠️ <b>Bouclier</b> : le Robot Chevalier protège son flanc tourné vers vous. Tournez autour de lui pour frapper dans son dos, ou brisez le bouclier pour l\'étourdir !' : ''}`, 'Combattre !');
       beginFight();
     },
     update(dt, t) {
@@ -268,7 +290,20 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       invuln = Math.max(0, invuln - dt);
       fireCd -= dt;
       // tir du joueur (flèches, 4 directions écran)
-      const s = game.input.shoot();
+      // bouclier du joueur : maintenir Espace (jauge qui se vide, puis se recharge)
+      const wantGuard = game.input.isDown('Space') && !guardBroken && guard > 0;
+      guarding = wantGuard;
+      if (guarding) {
+        guard = Math.max(0, guard - dt);
+        if (guard <= 0) { guardBroken = true; guarding = false; game.ui.toast('🛡️ Bouclier épuisé : il se recharge…', 'bad'); }
+      } else {
+        guard = Math.min(GUARD_MAX, guard + (GUARD_MAX / GUARD_RECHARGE) * dt);
+        if (guardBroken && guard >= GUARD_MAX * 0.5) guardBroken = false;
+      }
+      guardMesh.visible = guarding;
+      guardMesh.position.set(game.playerPos.x, 0.9, game.playerPos.z);
+      guardMat.opacity = 0.25 + 0.12 * Math.sin(t * 20);
+      const s = guarding ? null : game.input.shoot();
       if (s && fireCd <= 0) {
         fireCd = weapon.cooldown;
         const dir = screenToWorld(s.x, s.y).normalize();
@@ -286,7 +321,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         bill.rotation.z = Math.sin(t * 30) * 0.05;
       } else if (charge > 0) {
         charge -= dt;
-        bp.addScaledVector(chargeDir, 9 * dt);
+        bp.addScaledVector(chargeDir, 6.5 * dt);
       } else {
         const d = toPlayer();
         const wobble = new THREE.Vector3(Math.cos(t * 1.3), 0, Math.sin(t * 0.9));
@@ -334,7 +369,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         spiral -= dt;
         spiralAngle += dt * 7;
         if (Math.floor(spiral * 14) !== Math.floor((spiral + dt) * 14)) {
-          for (const k of [0, Math.PI]) spawnBullet(bp, new THREE.Vector3(Math.cos(spiralAngle + k), 0, Math.sin(spiralAngle + k)).multiplyScalar(3.4), false);
+          for (const k of [0, Math.PI]) spawnBullet(bp, new THREE.Vector3(Math.cos(spiralAngle + k), 0, Math.sin(spiralAngle + k)).multiplyScalar(3.4 * BULLET_SPEED), false);
         }
       }
       // projectiles
@@ -371,6 +406,9 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
           audio.sfx('bossHit');
           if (bossHp <= 0) { void win(); return; }
         }
+        if (!dead && !b.friendly && guarding && Math.hypot(p.x - game.playerPos.x, p.z - game.playerPos.z) < 0.95) {
+          dead = true; // projectile paré par le bouclier
+        }
         if (!dead && !b.friendly && Math.hypot(p.x - game.playerPos.x, p.z - game.playerPos.z) < 0.45) {
           dead = true;
           hurtPlayer();
@@ -381,13 +419,14 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       flash = Math.max(0, flash - dt);
       bossMat.color.set(flash > 0 ? '#ff8080' : '#ffffff');
       game.player.root.visible = invuln <= 0 || Math.floor(invuln * 12) % 2 === 0;
+      if (guarding) game.player.root.visible = true;
     },
     onKey(code) {
       if (!started || over) return;
       if (code === 'KeyB') {
-        if (hearts >= maxHearts) { game.ui.toast('Vos cœurs sont déjà au maximum.'); return; }
+        if (hp >= maxHp) { game.ui.toast('Vos cœurs sont déjà au maximum.'); return; }
         if (!store.useItem('bandage')) { game.ui.toast('Vous n’avez pas de bandage (boutique).', 'bad'); return; }
-        hearts++;
+        hp = Math.min(maxHp, hp + 2);
         audio.sfx('pickup');
         game.ui.toast('🩹 +1 cœur', 'good');
       }
@@ -405,6 +444,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       <div class="bar red boss"><div style="width:${Math.max(0, (bossHp / def.hp) * 100)}%"></div><span>${Math.max(0, bossHp)} / ${def.hp}</span></div>
       ${sh && shieldHp > 0 ? `<div class="bar shield"><div style="width:${(shieldHp / sh.hp) * 100}%"></div><span>🛡️ Bouclier ${shieldHp} / ${sh.hp}</span></div>` : ''}
       ${stun > 0 ? '<div class="feedback good">💫 Étourdi : dégâts ×2 !</div>' : ''}
+      <div class="bar guard ${guardBroken ? 'broken' : ''}"><div style="width:${(guard / GUARD_MAX) * 100}%"></div><span>🛡️ Bouclier (Espace)${guardBroken ? ' : recharge…' : ''}</span></div>
       <div class="hearts">${heartsHtml()}${shields ? ' ' + '🛡️'.repeat(shields) : ''}</div>
       <div class="small">${weapon.icon} ${weapon.name} · 🩹×${store.itemCount('bandage')}${store.itemCount('trousse') ? ` · 🧰×${store.itemCount('trousse')}` : ''}</div></div>${walletHud(store)}`,
   };

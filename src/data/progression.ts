@@ -43,6 +43,7 @@ export const roomsOfBlock = (block: number) =>
 
 export type Location =
   | { kind: 'hub' }
+  | { kind: 'secret' }
   | { kind: 'room'; index: number }
   | { kind: 'boss'; boss: number }
   | { kind: 'casino'; boss: number }

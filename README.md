@@ -22,6 +22,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 | **Flèches** | tirer (boss) |
 | **T** | Boussole à cartes (aile Collecte) |
 | **I** | Inventaire (armes, armures, objets) |
+| **Espace** | Bouclier (boss, maintenir) |
 | **1–5** / **B** | Changer d'arme / bandage (boss) |
 | **M** | musique on/off |
 | **Échap** | menu / fermer |
@@ -36,6 +37,10 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 - **Casino** : table de **roulette** européenne tenue par un croupier, **Machine à Souvenirs**, **Roue du Temps**, **Avant/Après** (dater la réussite suivante), **Dés de l'Avenir**.
 - **Boutique** : consommables (Passe-Épreuve, indices, cœurs, double PTC, boussole, **bandages**, **trousse de réanimation**), **5 armes** (pistolet, mitraillette, fusil à pompe, laser, canon) et **3 armures** (points de bouclier, esquive). Inventaire : touche **I** ; en combat, **1–5** changent d'arme et **B** utilise un bandage.
 - **Salle 2013** : décor spécial « l'année Snowden » (caméras qui suivent le joueur, écrans d'interception, dossiers classifiés) et 5 portraits d'Edward Snowden (`public/assets/room2013/portrait-1..5.jpg`).
+- **Combat** : chaque coup de boss retire un demi-cœur ; **Espace** (maintenir) lève un bouclier qui pare les projectiles (jauge de 2 s, recharge en 4 s, pas de tir pendant la garde).
+- **Boutique** tenue par **Marcel**, le vendeur (derrière son comptoir, il salue quand on approche).
+- **Secrets** : une **trappe** sous le tapis à bosse du Hall mène à la **Salle -1** (cave secrète : statue dorée de Kernel +50 PTC, ordinateur KPS-OS, caisses à fouiller, coffre à code). La **Salle 6** (2011) est entièrement **à l'envers**.
+- **10 chapeaux secrets** (Commun → Légendaire) cachés dans le musée ; une fois trouvés, ils s'ajoutent au vestiaire (liste : `src/data/hats.ts`, cachettes : `src/world/hats.ts`).
 - **PTC (Pleutre-Coins)** : +1 par réussite inspectée (la première fois), +5 par porte franchie, une récompense par boss, et le casino.
 
 ### Les 8 ailes (modifiables dans `BLOCKS`, `src/data/progression.ts`)
@@ -53,10 +58,10 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 ### Les gardiens
 | Après la salle | Boss | Arène |
 |---|---|---|
-| 10 | Edward Snowden (60 PV) | serveurs, écrans de surveillance |
-| 20 | Donald Trump (90 PV) | estrade dorée, tapis rouge, médias |
-| 30 | Le Hacker (120 PV) | terminaux, néons |
-| 41 | Le Robot Chevalier (160 PV, bouclier directionnel à contourner ou briser) | armurerie futuriste |
+| 10 | Edward Snowden (30 PV) | serveurs, écrans de surveillance |
+| 20 | Donald Trump (40 PV) | estrade dorée, tapis rouge, médias |
+| 30 | Le Hacker (50 PV) | terminaux, néons |
+| 41 | Le Robot Chevalier (65 PV, bouclier directionnel à contourner ou briser) | armurerie futuriste |
 
 ## Architecture
 

@@ -35,6 +35,12 @@ export class Engine {
     this.resize();
   }
 
+  /** Retourne l'image de 180° (salle à l'envers). */
+  setFlipped(flipped: boolean): void {
+    this.camera.up.set(0, flipped ? -1 : 1, 0);
+    this.camera.lookAt(this.target);
+  }
+
   resize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;

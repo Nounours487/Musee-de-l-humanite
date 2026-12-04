@@ -180,3 +180,18 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color:
 .hilo-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 4px; }
 .die { font-size: 4em; transition: transform 0.07s; }
 .pot { font-size: 1.4em; font-weight: bold; color: #ffe2a0; text-align: center; }
+.hat-preview { width: 64px; height: 48px; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+.hat-preview.mystery { filter: brightness(0) opacity(0.55); }
+.rarity { font-weight: bold; font-size: 0.85em; }
+.hat-found-body { text-align: center; }
+.hat-big { width: 192px; height: 144px; image-rendering: pixelated; animation: penguin-bob 1.4s ease-in-out infinite; }
+.hat-name { font-size: 1.5em; font-weight: bold; color: #ffe2a0; }
+.rarity.big { font-size: 1.2em; letter-spacing: 0.1em; margin-bottom: 6px; }
+.code-input { font-size: 1.6em; width: 5em; text-align: center; letter-spacing: 0.3em; background: #1e1008; color: #ffe2a0; border: 2px solid var(--gold); border-radius: 6px; padding: 4px; font-family: monospace; }
+.terminal { background: #021a08; color: #5aff7a; padding: 12px; border-radius: 6px; font-size: 0.85em; white-space: pre-wrap; }
+.bar.guard > div { background: #7ad7ff; }
+.bar.guard.broken > div { background: #5a6a7a; }
+.vendor-head { display: flex; align-items: center; gap: 12px; }
+.vendor-portrait { width: 64px; height: 96px; image-rendering: pixelated; animation: penguin-bob 2s ease-in-out infinite; }
+.vendor-say { flex: 1; text-align: left; }
+.vendor-say::before { top: 50%; left: -8px; border: 8px solid transparent; border-right-color: #f4ecd8; border-left: 0; transform: translateY(-50%); }

@@ -9,6 +9,7 @@ import { Engine, screenToWorld } from '../render/engine';
 import { PlayerSprite } from '../render/player';
 import { HALF, type Box2 } from '../render/roomBuilder';
 import { CONTROLS_HTML, inventoryPanel } from '../ui/panels';
+import { buildSecretRoom } from './secretRoom';
 import { UI } from '../ui/ui';
 import { buildCasino, buildHub, buildMuseumRoom, buildShop } from './scenes';
 import type { GameApi, Interactable, SceneHandle } from './types';
@@ -52,6 +53,7 @@ export class Game implements GameApi {
     const aura = getCosmetic(this.store.data.equipped.aura);
     this.player.setHoodie(hoodie?.color ?? '#c8282a');
     this.player.setAura(aura?.color ?? 'none');
+    this.player.setHat(this.store.data.equipped.hat);
   }
 
   private build(loc: Location, from: 'front' | 'back'): SceneHandle {
@@ -62,6 +64,7 @@ export class Game implements GameApi {
       case 'casino': return buildCasino(this, loc.boss);
       case 'shop': return buildShop(this, loc.boss);
       case 'end': return buildHub(this);
+      case 'secret': return buildSecretRoom(this);
     }
   }
 
@@ -74,6 +77,7 @@ export class Game implements GameApi {
       }
       this.scene = this.build(loc, from);
       this.engine.scene.add(this.scene.group);
+      this.engine.setFlipped(!!this.scene.flipped);
       this.playerPos.copy(this.scene.spawn);
       this.player.root.position.copy(this.playerPos);
       this.player.update(0, this.scene.spawnFacing);
@@ -117,6 +121,7 @@ export class Game implements GameApi {
     let move = { x: 0, y: 0 };
     if (sc && !paused) {
       move = this.input.move(!sc.combat);
+      if (sc.flipped) move = { x: -move.x, y: -move.y };
       if (move.x || move.y) {
         const d = screenToWorld(move.x, move.y).multiplyScalar(SPEED * dt);
         const b = sc.bounds ?? { minX: -HALF + 0.6, maxX: HALF - 0.4, minZ: -HALF + 0.6, maxZ: HALF - 0.4 };

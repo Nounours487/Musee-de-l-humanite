@@ -16,7 +16,7 @@ export interface SaveData {
   ptc: number;
   inventory: Record<string, number>;
   owned: string[];
-  equipped: { hoodie: string; aura: string };
+  equipped: { hoodie: string; aura: string; hat?: string };
   bossesDefeated: number[];
   /** Effet « Double PTC » : salle jusqu'à laquelle il est actif */
   doublePtcUntilRoom: number;
@@ -46,7 +46,7 @@ function fresh(): SaveData {
     ptc: 0,
     inventory: {},
     owned: COSMETICS.filter((c) => c.unlock.type === 'free').map((c) => c.id),
-    equipped: { hoodie: 'hoodie-rouge', aura: 'aura-aucune' },
+    equipped: { hoodie: 'hoodie-rouge', aura: 'aura-aucune', hat: 'hat-aucun' },
     bossesDefeated: [],
     doublePtcUntilRoom: 0,
     bonusHearts: 0,

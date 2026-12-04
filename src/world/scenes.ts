@@ -16,9 +16,12 @@ import {
 } from '../render/roomBuilder';
 import { achievementImage } from '../render/textures';
 import { decorate2013, WALLS_2013 } from '../render/room2013';
+import { decorateUpsideDown } from '../render/upsideDown';
 import { CONTROLS_HTML, exhibitPanel, shopPanel, wardrobePanel } from '../ui/panels';
 import { walletHud } from './hudCommon';
-import { MECHANIC_INTRO, penguinMesh, penguinSay, penguinTalk } from './penguin';
+import { MECHANIC_INTRO, penguinMesh, penguinSay, penguinTalk, TOPICS } from './penguin';
+import { grantHat, HatSpawner, ROOM_HATS } from './hats';
+import { vendorNpc } from './vendor';
 import type { GameApi, Interactable, SceneHandle } from './types';
 
 const V = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
@@ -38,19 +41,67 @@ export function buildHub(game: GameApi): SceneHandle {
     colliders.push(b.box);
   }
   g.add(rug(-2.4, -3.8, 2.0, 1.3, '#8a2a24', '#d8a050'));
-  g.add(rug(-3.0, 3.9, 1.9, 1.2, '#8a2a24', '#d8a050'));
+  // Tapis qui cache la trappe de la Salle -1 (coin légèrement soulevé)
+  const secretRug = rug(-3.0, 3.9, 1.9, 1.2, '#8a2a24', '#d8a050');
+  g.add(secretRug);
+  const bump = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, 0.25), new THREE.MeshLambertMaterial({ color: '#7a2420' }));
+  bump.position.set(-2.2, 0.04, 4.35);
+  bump.rotation.z = 0.25;
+  g.add(bump);
+  const trap = new THREE.Group();
+  trap.position.set(-3.0, 0.004, 3.9);
+  const trapWood = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.02, 0.9), new THREE.MeshLambertMaterial({ color: '#4a2a12' }));
+  trap.add(trapWood);
+  for (const dz of [-0.25, 0, 0.25]) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.025, 0.02), new THREE.MeshLambertMaterial({ color: '#2a170a' }));
+    plank.position.z = dz;
+    trap.add(plank);
+  }
+  const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 6, 12), new THREE.MeshLambertMaterial({ color: '#9aa0a8' }));
+  ringMesh.rotation.x = -Math.PI / 2;
+  ringMesh.position.set(0.3, 0.03, 0);
+  trap.add(ringMesh);
+  g.add(trap);
+  const TRAP_FLAG = -2;
+  const trapFound = () => store.data.introsSeen.includes(TRAP_FLAG);
+  let rugSlide = 0;
   g.add(rug(3.6, 4.0, 1.9, 1.2, '#4a6a34', '#c8b060'));
   const arm = armoire(-HALF + 0.55, -0.9);
   g.add(arm.mesh);
   colliders.push(arm.box);
 
+  const store0 = game.store;
+  if (store0.data.introsSeen.includes(-2)) { secretRug.position.x += 1.4; bump.visible = false; rugSlide = 1; }
+  const hats = new HatSpawner(game, g, [{ hat: 'hat-casquette', x: -5.25, z: 0.45 }]);
   const peng = penguinMesh(-0.8, 2.3);
   g.add(peng.group);
   colliders.push({ minX: -1.1, maxX: -0.5, minZ: 2.0, maxZ: 2.6 });
 
   const store = game.store;
   const interactables: Interactable[] = [
-    { pos: V(-0.8, 2.3), radius: 1.4, label: 'E : Parler au pingouin', action: () => penguinTalk(game.ui) },
+    { pos: V(-0.8, 2.3), radius: 1.4, label: 'E : Parler au pingouin', action: async () => {
+      await penguinTalk(game.ui, (i) => { if (!store.data.introsSeen.includes(100 + i)) { store.data.introsSeen.push(100 + i); store.save(); } });
+      const heard = TOPICS.every((_, i) => store.data.introsSeen.includes(100 + i));
+      if (heard && !store.data.owned.includes('hat-pingouin')) {
+        await penguinSay(game.ui, ['Vous m’avez écouté parler de <b>tout</b> ! Personne n’avait jamais fait ça… 🥹', 'Tenez, un petit cadeau de la part de Kernel Panic Systems : mon bonnet porte-bonheur !']);
+        grantHat(game, 'hat-pingouin');
+      }
+    } },
+    {
+      pos: V(-3.0, 3.9), radius: 0.8,
+      label: () => (trapFound() ? 'E : Descendre par la trappe (Salle -1)' : 'E : Ce tapis fait une drôle de bosse…'),
+      action: async () => {
+        if (!trapFound()) {
+          store.data.introsSeen.push(TRAP_FLAG);
+          store.save();
+          audio.sfx('door');
+          game.ui.toast('🕳️ Une trappe secrète était cachée sous le tapis !', 'good');
+          return;
+        }
+        audio.sfx('door');
+        await game.goTo({ kind: 'secret' }, 'front');
+      },
+    },
     { pos: V(-HALF + 1.4, -0.9), radius: 1.5, label: 'E : Ouvrir le vestiaire', action: () => wardrobePanel(game.ui, store, () => game.applyCosmetics()) },
     {
       pos: BACK_DOOR_POS, radius: 1.6,
@@ -78,7 +129,10 @@ export function buildHub(game: GameApi): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: V(0.8, 1.4), spawnFacing: { x: 0, y: -1 },
-    update: (_dt, t) => { shell.update(t); peng.update(t); },
+    update: (dt, t) => {
+      shell.update(t); peng.update(t); hats.update(t);
+      if (trapFound() && rugSlide < 1) { rugSlide = Math.min(1, rugSlide + dt * 1.5); secretRug.position.x = -3.0 + 1.4 * rugSlide; bump.visible = false; }
+    },
     onEnter: async () => {
       if (!store.data.introsSeen.includes(-1)) {
         store.data.introsSeen.push(-1);
@@ -126,6 +180,8 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
   g.add(rug(-2.4, -3.6, 2.0, 1.3, special2013 ? '#1a2a3a' : '#8a2a24', special2013 ? '#b81e24' : '#d8a050'));
   g.add(rug(3.8, 4.3, 1.9, 1.2, special2013 ? '#1a2a3a' : '#4a6a34', special2013 ? '#b81e24' : '#c8b060'));
   const decor2013 = special2013 ? decorate2013(g, () => game.playerPos) : null;
+  const upsideDown = index === 6; // Salle 6 : tout est à l'envers
+  if (upsideDown) decorateUpsideDown(g);
 
   const exhibits = EXHIBIT_SLOTS.map(([x, z]) => {
     const e = exhibitStand(x, z);
@@ -195,6 +251,11 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
     if (res === 'lose') await game.failToCheckpoint('Épreuve échouée…');
   };
 
+  const roomHats = new HatSpawner(game, g, (ROOM_HATS[index] ?? []).map((sp) => ({
+    ...sp,
+    // énigme de 2026 : le casque n'apparaît qu'une fois les 5 réussites inspectées
+    when: sp.hat === 'hat-astronaute' ? () => ctx.achievements.every((a) => store.isInspected(a.id)) : undefined,
+  })));
   const isBlockStart = isCheckpoint(index);
   const peng = isBlockStart ? penguinMesh(-1.4, 3.0) : null;
   if (peng) { g.add(peng.group); colliders.push({ minX: -1.7, maxX: -1.1, minZ: 2.7, maxZ: 3.3 }); }
@@ -228,7 +289,8 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
     group: g, colliders, interactables,
     spawn: from === 'front' ? SPAWN_FRONT.clone() : SPAWN_BACK.clone(),
     spawnFacing: from === 'front' ? { x: 0.5, y: 0.8 } : { x: -0.5, y: -0.8 },
-    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); peng?.update(t); decor2013?.(t); void dt; },
+    flipped: upsideDown,
+    update: (dt, t) => { shell.update(t); exhibits.forEach((e) => e.update(t)); peng?.update(t); decor2013?.(t); roomHats.update(t); void dt; },
     onKey: (code) => {
       if (code === 'KeyT' && mech.id === 'collecte') {
         if (store.data.cards.includes(index)) { game.ui.toast('Carte déjà trouvée ici.'); return; }
@@ -254,6 +316,11 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
         store.data.introsSeen.push(block);
         store.save();
         await blockIntro();
+      }
+      if (upsideDown && !store.data.introsSeen.includes(6006)) {
+        store.data.introsSeen.push(6006);
+        store.save();
+        await penguinSay(game.ui, ['Oh là là… la salle de <b>2011</b> est complètement <b>à l’envers</b> ! 🙃', 'Pas de panique : vos commandes ont été corrigées, <b>Z</b> monte toujours vers le haut de l’écran. Profitez de la vue !'], '¡ǝɹʇsɐsǝp ǝp ǝɔɐds');
       }
       if (special2013 && !store.data.introsSeen.includes(2013)) {
         store.data.introsSeen.push(2013);
@@ -379,6 +446,7 @@ export function buildCasino(game: GameApi, boss: number): SceneHandle {
   });
   const table = rouletteTable(TABLE_POS[0], TABLE_POS[1]);
   g.add(table.group);
+  const casinoHats = new HatSpawner(game, g, [{ hat: 'hat-hautdeforme', x: TABLE_POS[0] - 1.0, z: TABLE_POS[1] - 2.2 }]);
   colliders.push(table.box);
   interactables.push({ pos: V(TABLE_POS[0], TABLE_POS[1] + 1.4), radius: 1.6, label: 'E : Jouer à la roulette', action: () => CASINO_TABLE.open(ctx) });
   interactables.push({
@@ -389,7 +457,7 @@ export function buildCasino(game: GameApi, boss: number): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: SPAWN_FRONT.clone(), spawnFacing: { x: 0.5, y: 0.8 },
-    update: (_dt, t) => { shell.update(t); table.update(t); },
+    update: (_dt, t) => { shell.update(t); table.update(t); casinoHats.update(t); },
     onEnter: () => {
       game.store.data.resume = { kind: 'casino', boss };
       game.store.save();
@@ -406,6 +474,10 @@ export function buildShop(game: GameApi, boss: number): SceneHandle {
   const c = counter(-1.4, -3.4, 'BOUTIQUE');
   g.add(c.mesh);
   colliders.push(c.box);
+  // le vendeur, derrière son comptoir
+  const vendor = vendorNpc(-1.4, -4.55, () => game.playerPos);
+  g.add(vendor.group);
+  colliders.push(vendor.box);
   for (const [x, z, ax] of [[3.2, 0.6, true], [-3.0, 1.5, false]] as const) {
     const b = bench(x, z, ax);
     g.add(b.mesh);
@@ -415,7 +487,7 @@ export function buildShop(game: GameApi, boss: number): SceneHandle {
   const next = nextAfterShop(boss);
   const nextRoom = next.kind === 'room' ? next.index : TOTAL_ROOMS + 1;
   const interactables: Interactable[] = [
-    { pos: V(-1.4, -2.3), radius: 1.6, label: 'E : Acheter', action: () => shopPanel(game.ui, game.store, nextRoom) },
+    { pos: V(-1.4, -2.3), radius: 1.6, label: 'E : Parler au vendeur (acheter)', action: () => { vendor.show(); shopPanel(game.ui, game.store, nextRoom); } },
     {
       pos: BACK_DOOR_POS, radius: 1.5, label: next.kind === 'end' ? 'E : Sortie du musée' : `E : Continuer vers la salle ${nextRoom}`,
       action: async () => { audio.sfx('door'); await game.goTo(next, 'front'); },
@@ -425,7 +497,7 @@ export function buildShop(game: GameApi, boss: number): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: SPAWN_FRONT.clone(), spawnFacing: { x: 0.5, y: 0.8 },
-    update: (_dt, t) => shell.update(t),
+    update: (_dt, t) => { shell.update(t); vendor.update(t); },
     onEnter: () => {
       game.store.data.resume = { kind: 'shop', boss };
       game.store.save();

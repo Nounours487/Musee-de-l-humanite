@@ -24,6 +24,8 @@ export interface SceneHandle {
   combat?: boolean;
   /** Bornes de déplacement (par défaut la salle entière) */
   bounds?: Box2;
+  /** Salle à l'envers : caméra retournée, commandes corrigées pour rester jouable */
+  flipped?: boolean;
   update?(dt: number, t: number): void;
   onKey?(code: string): void;
   hud(): string;

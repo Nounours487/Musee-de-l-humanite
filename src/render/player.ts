@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BILLBOARD_Y } from './engine';
 import { toTexture } from './textures';
+import { hatCanvas } from '../data/hats';
 
 interface FrameMeta { x: number; y: number; w: number; h: number; anchorX: number }
 interface AtlasMeta { width: number; height: number; frames: Record<string, FrameMeta> }
@@ -79,6 +80,8 @@ export class PlayerSprite {
   private aura: THREE.Mesh;
   private auraMat: THREE.MeshBasicMaterial;
   private auraColor = 'none';
+  private hat: THREE.Mesh;
+  private hatMat: THREE.MeshBasicMaterial;
   private t = 0;
   private animT = 0;
   private mode: PlayerMode = 'idle';
@@ -108,6 +111,19 @@ export class PlayerSprite {
     this.aura.position.y = 0.03;
     this.aura.visible = false;
     this.root.add(this.aura);
+    this.hatMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    this.hat = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.465 * BILLBOARD_Y), this.hatMat);
+    this.hat.visible = false;
+    this.bill.add(this.hat);
+  }
+
+  /** Chapeau porté (id de hats.ts) ou 'hat-aucun'. */
+  setHat(id: string | undefined): void {
+    if (!id || id === 'hat-aucun') { this.hat.visible = false; return; }
+    const tex = toTexture(hatCanvas(id));
+    this.hatMat.map = tex;
+    this.hatMat.needsUpdate = true;
+    this.hat.visible = true;
   }
 
   async load(): Promise<void> {
@@ -163,6 +179,10 @@ export class PlayerSprite {
     const s = flip ? -1 : 1;
     this.mesh.scale.set(w * s, h, 1);
     this.mesh.position.set(-f.anchorX * w * s, bob, 0);
+    // chapeau posé sur le haut de la tête (le haut de la frame = haut des cheveux)
+    const back = name.startsWith('back');
+    this.hat.position.set(0.02 * s, bob + h - 0.2, back ? -0.01 : 0.01);
+    this.hat.scale.x = s;
   }
 
   play(mode: 'attack' | 'hit', dirX?: number): void {

@@ -121,7 +121,7 @@ export const TOPICS: { label: string; pages: string[] }[] = [
 ];
 
 /** Dialogue du Hall : choix parmi les 10 sujets. */
-export function penguinTalk(ui: UI): Promise<void> {
+export function penguinTalk(ui: UI, onTopic?: (i: number) => void): Promise<void> {
   return new Promise((resolve) => {
     const list = h('div', { class: 'choices topics' });
     const m = ui.openModal({
@@ -131,10 +131,10 @@ export function penguinTalk(ui: UI): Promise<void> {
         h('div', { class: 'penguin-col' }, h('p', { html: 'De quoi voulez-vous parler ?' }), list)),
       onClose: () => resolve(),
     });
-    for (const t of TOPICS) {
+    for (const [i, t] of TOPICS.entries()) {
       list.append(h('button', {
         class: 'btn choice', text: t.label,
-        onclick: async () => { audio.sfx('click'); await penguinSay(ui, t.pages); },
+        onclick: async () => { audio.sfx('click'); await penguinSay(ui, t.pages); onTopic?.(i); },
       }));
     }
     void m;
