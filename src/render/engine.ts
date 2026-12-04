@@ -35,6 +35,18 @@ export class Engine {
     this.resize();
   }
 
+  private readonly home = new THREE.Vector3(0, 1.1, 0);
+  /** Cadrage de la caméra (cinématiques, arrivée en salle) : point visé et zoom. */
+  setView(target: THREE.Vector3 | null, zoom = 1): void {
+    const t = target ?? this.home;
+    const off = this.camera.position.clone().sub(this.target);
+    this.target.copy(t);
+    this.camera.position.copy(t).add(off);
+    this.camera.lookAt(this.target);
+    this.camera.zoom = zoom;
+    this.camera.updateProjectionMatrix();
+  }
+
   /** Retourne l'image de 180° (salle à l'envers). */
   setFlipped(flipped: boolean): void {
     this.camera.up.set(0, flipped ? -1 : 1, 0);

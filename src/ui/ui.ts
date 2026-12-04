@@ -118,7 +118,7 @@ export class UI {
 
   async fade(mid: () => void | Promise<void>): Promise<void> {
     this.fadeEl.classList.add('on');
-    await new Promise((r) => setTimeout(r, 260));
+    await new Promise((r) => setTimeout(r, 330));
     await mid();
     this.fadeEl.classList.remove('on');
   }

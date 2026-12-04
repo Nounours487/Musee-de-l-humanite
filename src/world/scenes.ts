@@ -132,6 +132,12 @@ export function buildHub(game: GameApi): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: V(0.8, 1.4), spawnFacing: { x: 0, y: -1 },
+    entrance: shell.smallDoor ? {
+      setOpen: shell.smallDoor.setOpen,
+      from: V(-HALF + 0.35, SMALL_DOOR_Z),
+      path: [V(-4.2, SMALL_DOOR_Z), V(-2.3, 2.5)],
+      focus: V(-4.6, SMALL_DOOR_Z, 1.2),
+    } : undefined,
     update: (dt, t) => {
       shell.update(t); peng.update(t); hats.update(t);
       if (trapFound() && rugSlide < 1) { rugSlide = Math.min(1, rugSlide + dt * 1.5); secretRug.position.x = -3.0 + 1.4 * rugSlide; bump.visible = false; }

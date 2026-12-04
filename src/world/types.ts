@@ -31,6 +31,8 @@ export interface SceneHandle {
   hud(): string;
   onEnter?(): void | Promise<void>;
   dispose?(): void;
+  /** Cinématique d'arrivée : porte à ouvrir (0..1), point de départ derrière la porte, chemin à suivre */
+  entrance?: { setOpen: (k: number) => void; from: THREE.Vector3; path: THREE.Vector3[]; focus: THREE.Vector3 };
 }
 
 /** API exposée aux scènes. */

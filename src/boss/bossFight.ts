@@ -7,6 +7,7 @@ import { getArmor, getWeapon, WEAPONS } from '../data/equipment';
 import type { BossDef, BossPattern, BossPose } from '../data/types';
 import { BILLBOARD_Y, SCREEN_RIGHT, screenToWorld } from '../render/engine';
 import { ARENA_WALLS, buildArenaDecor } from './arenaDecor';
+import { softShadow } from '../render/polish';
 import { BOSS_PROJECTILE, Hazards, projectileTexture } from './hazards';
 import { buildShell, HALF } from '../render/roomBuilder';
 import { toTexture } from '../render/textures';
@@ -94,9 +95,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
   const setPose = (p: BossPose, dur: number) => { pose = p; poseTime = dur; };
   bill.add(bossMesh);
   bossGroup.add(bill);
-  const bshadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.4, depthWrite: false }));
-  bshadow.rotation.x = -Math.PI / 2;
-  bshadow.position.y = 0.02;
+  const bshadow = softShadow(2.6, 2.0, 0.55, 0.02);
   bossGroup.add(bshadow);
   bossGroup.position.set(0, 0, -2.5);
   g.add(bossGroup);

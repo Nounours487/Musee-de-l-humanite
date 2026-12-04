@@ -64,6 +64,10 @@ export function buildArenaDecor(g: THREE.Group, theme: ArenaTheme): (t: number) 
   };
 
   if (theme === 'surveillance') {
+    // Sol "salle d'archives / serveurs" : dalles techniques gris-bleu, grilles d'aération,
+    // goulottes de câbles lumineuses, et une bordure de parquet du musée qui fait la transition avec les plinthes.
+    g.add(surveillanceFloor());
+    ticks.push(surveillanceFloorTick);
     // baies de serveurs le long du mur du fond, avec LED clignotantes
     for (let i = 0; i < 4; i++) {
       const x = -4.6 + i * 1.3;
@@ -138,4 +142,107 @@ export function buildArenaDecor(g: THREE.Group, theme: ArenaTheme): (t: number) 
     ticks.push((t) => { red.intensity = 2 + Math.sin(t * 3) * 1.5; });
   }
   return (t) => ticks.forEach((f) => f(t));
+}
+
+/* ---------- Sol de l'arène de Snowden ---------- */
+let floorTick: (t: number) => void = () => {};
+const surveillanceFloorTick = (t: number) => floorTick(t);
+
+function surveillanceFloor(): THREE.Group {
+  const grp = new THREE.Group();
+  const S = HALF * 2;
+  const PX = 32; // pixels par mètre
+  const c = document.createElement('canvas');
+  c.width = c.height = S * PX;
+  const x = c.getContext('2d')!;
+  const p = (col: string, a: number, b: number, w: number, h: number) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  // bordure de parquet (0,5 m) : même bois que le musée, lames dans le sens du mur
+  const B = PX / 2;
+  p('#9a5a2c', 0, 0, c.width, c.height);
+  for (let i = 0; i < c.width; i += 4) p(i % 8 ? '#a8673a' : '#8a4f26', 0, i, c.width, 1);
+  for (let k = 0; k < 60; k++) p('#7a4420', Math.random() * c.width, Math.random() * c.height, 10 + Math.random() * 20, 1);
+  // liseré laiton entre parquet et dalles
+  p('#c9a24a', B - 2, B - 2, c.width - 2 * B + 4, c.height - 2 * B + 4);
+  // dalles techniques 1 m × 1 m (61 cm dans la vraie vie, mais lisibles ici)
+  const T = PX;
+  for (let ty = 0; ty < S; ty++) for (let tx = 0; tx < S; tx++) {
+    const a = B + tx * (c.width - 2 * B) / S, b = B + ty * (c.height - 2 * B) / S;
+    const w = (c.width - 2 * B) / S;
+    const vent = (tx * 7 + ty * 3) % 5 === 0;
+    p('#2b3742', a, b, w, w);
+    p('#3a4854', a, b, w, 2); p('#3a4854', a, b, 2, w); // biseau éclairé
+    p('#1b232b', a, b + w - 2, w, 2); p('#1b232b', a + w - 2, b, 2, w); // biseau ombré
+    if (vent) {
+      p('#222c35', a + 5, b + 5, w - 10, w - 10);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) p('#10161b', a + 8 + i * ((w - 16) / 4.5), b + 8 + j * ((w - 16) / 4.5), 2, 2);
+    } else if ((tx + ty * 5) % 7 === 0) {
+      // étiquette d'inventaire sur la dalle
+      p('#d8c890', a + w - 11, b + 5, 7, 4);
+    }
+    void T;
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ map: tex }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.004;
+  grp.add(floor);
+  // goulottes de câbles lumineuses qui mènent aux baies de serveurs (impulsions de données)
+  const pulseMat = new THREE.MeshBasicMaterial({ color: '#3dff9a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+  const lines: [number, number, number, number][] = [[-4.6, -5.2, -4.6, 1.5], [-0.7, -5.2, -0.7, 0.5], [-4.6, 1.5, 3.5, 1.5]];
+  const pulses: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; o: number }[] = [];
+  for (const [ax, az, bx, bz] of lines) {
+    const len = Math.hypot(bx - ax, bz - az);
+    const ch = new THREE.Mesh(new THREE.PlaneGeometry(0.16, len), new THREE.MeshBasicMaterial({ color: '#0f2a22' }));
+    ch.rotation.x = -Math.PI / 2;
+    ch.rotation.z = Math.atan2(bx - ax, bz - az);
+    ch.position.set((ax + bx) / 2, 0.006, (az + bz) / 2);
+    grp.add(ch);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.06, len), new THREE.MeshBasicMaterial({ color: '#1f8a5a' }));
+    glow.rotation.copy(ch.rotation);
+    glow.position.set(ch.position.x, 0.007, ch.position.z);
+    grp.add(glow);
+    for (let k = 0; k < 2; k++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), pulseMat);
+      m.rotation.copy(ch.rotation);
+      m.position.y = 0.009;
+      grp.add(m);
+      pulses.push({ m, a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), o: k * 0.5 + Math.random() * 0.3 });
+    }
+  }
+  // tapis d'archives au centre (bordure laiton) : rappel des tapis des salles du musée
+  const rugC = document.createElement('canvas');
+  rugC.width = 96; rugC.height = 64;
+  const r = rugC.getContext('2d')!;
+  r.fillStyle = '#1e3440'; r.fillRect(0, 0, 96, 64);
+  r.strokeStyle = '#c9a24a'; r.lineWidth = 3; r.strokeRect(4, 4, 88, 56);
+  r.strokeStyle = '#3d7a8a'; r.lineWidth = 1; r.strokeRect(10, 10, 76, 44);
+  r.fillStyle = '#c9a24a'; r.font = '600 12px Fredoka, sans-serif'; r.textAlign = 'center'; r.fillText('ARCHIVES', 48, 36);
+  const rugT = new THREE.CanvasTexture(rugC);
+  rugT.colorSpace = THREE.SRGBColorSpace;
+  rugT.magFilter = THREE.NearestFilter;
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.4), new THREE.MeshLambertMaterial({ map: rugT }));
+  rug.rotation.x = -Math.PI / 2;
+  rug.rotation.z = Math.PI / 4; // texte aligné avec l'écran
+  rug.position.set(0.6, 0.01, 2.4);
+  grp.add(rug);
+  // flaques de lumière froide (néons au plafond)
+  const cold = new THREE.MeshBasicMaterial({ color: '#7ad7ff', transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (const [px, pz] of [[-2.5, -2], [2, -2.5], [0, 1.8]] as const) {
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), cold);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(px, 0.011, pz);
+    grp.add(pool);
+  }
+  floorTick = (t) => {
+    for (const pu of pulses) {
+      const k = (t * 0.35 + pu.o) % 1;
+      pu.m.position.x = pu.a.x + (pu.b.x - pu.a.x) * k;
+      pu.m.position.z = pu.a.z + (pu.b.z - pu.a.z) * k;
+    }
+    cold.opacity = 0.06 + 0.012 * Math.sin(t * 9) * (Math.sin(t * 0.7) > 0.95 ? 1 : 0);
+  };
+  return grp;
 }

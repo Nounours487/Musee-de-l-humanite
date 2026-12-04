@@ -45,7 +45,8 @@ export class Game implements GameApi {
     window.addEventListener('click', kick);
     this.engine.renderer.setAnimationLoop(() => this.frame());
     await titleScreen(this.store.hasProgress());
-    // L'accueil est assuré par le pingouin (onEnter du Hall).
+    // Arrivée : courte cinématique par la petite porte du Hall (passable), puis accueil du pingouin (onEnter du Hall).
+    this.pendingEntrance = true;
     await this.goTo({ kind: 'hub' }, undefined, false);
   }
 
@@ -90,6 +91,8 @@ export class Game implements GameApi {
     };
     if (fade) await this.ui.fade(swap);
     else swap();
+    this.settle = 1; // léger recadrage de la caméra à l'arrivée dans une salle
+    if (this.pendingEntrance && this.scene?.entrance) { this.pendingEntrance = false; await this.playEntrance(this.scene.entrance); }
     await this.scene?.onEnter?.();
     if (loc.kind === 'end') await this.ending();
   }
@@ -117,10 +120,97 @@ export class Game implements GameApi {
     return boxes.some((b) => x + RADIUS > b.minX && x - RADIUS < b.maxX && z + RADIUS > b.minZ && z - RADIUS < b.maxZ);
   }
 
+  private pendingEntrance = false;
+  private settle = 0;
+  /** Cinématique en cours : renvoie le déplacement écran du joueur pour cette frame, ou null quand elle est finie. */
+  private cut: ((dt: number) => { x: number; y: number; idle?: boolean } | null) | null = null;
+
+  /**
+   * Arrivée par la petite porte du mur vert (Hub_Musee.jpeg) : la porte s'ouvre, le visiteur entre, avance dans le Hall,
+   * puis on lui rend la main. ~4 s ; Espace / Entrée / Échap / clic pour passer.
+   */
+  private playEntrance(e: NonNullable<SceneHandle['entrance']>): Promise<void> {
+    const ease = (k: number) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
+    const pts = [e.from, ...e.path];
+    const seg = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
+    const total = seg.reduce((a, b) => a + b, 0);
+    const WALK0 = 1.05, WALK = 2.3, END = WALK0 + WALK + 0.55;
+    const bars = document.getElementById('cinebars');
+    bars?.classList.add('on');
+    this.ui.hidePrompt();
+    let t = 0;
+    let skip = false;
+    const onSkip = (ev: Event) => {
+      if (ev instanceof KeyboardEvent && !['Space', 'Enter', 'Escape', 'KeyE'].includes(ev.code)) return;
+      skip = true;
+    };
+    window.addEventListener('keydown', onSkip);
+    window.addEventListener('pointerdown', onSkip);
+    const posAt = (d: number) => {
+      let rest = Math.max(0, Math.min(total, d));
+      for (let i = 0; i < seg.length; i++) {
+        if (rest <= seg[i]) return pts[i].clone().lerp(pts[i + 1], seg[i] ? rest / seg[i] : 1);
+        rest -= seg[i];
+      }
+      return pts[pts.length - 1].clone();
+    };
+    const right = screenToWorld(1, 0).normalize(), up = screenToWorld(0, 1).normalize();
+    this.player.root.visible = false;
+    this.playerPos.copy(e.from);
+    return new Promise((resolve) => {
+      const finish = () => {
+        window.removeEventListener('keydown', onSkip);
+        window.removeEventListener('pointerdown', onSkip);
+        bars?.classList.remove('on');
+        e.setOpen(0);
+        this.player.root.visible = true;
+        this.playerPos.copy(pts[pts.length - 1]);
+        this.engine.setView(null, 1);
+        this.input.clear();
+        this.cut = null;
+        resolve();
+      };
+      this.cut = (dt) => {
+        t += dt;
+        if (skip || t >= END) { finish(); return null; }
+        // porte : s'ouvre, reste ouverte pendant l'entrée, se referme derrière le visiteur
+        const open = t < 1.0 ? ease(t / 0.8) : t < WALK0 + 1.3 ? 1 : 1 - ease((t - WALK0 - 1.3) / 0.7);
+        e.setOpen(open);
+        // caméra : zoom sur la porte, puis retour au cadrage normal pendant la marche
+        const k = ease((t - WALK0 - 0.6) / 1.6);
+        this.engine.setView(e.focus.clone().lerp(new THREE.Vector3(0, 1.1, 0), k), 1.55 + (1 - 1.55) * k);
+        if (t < WALK0) return { x: 0, y: 0 };
+        this.player.root.visible = true;
+        const d = ((t - WALK0) / WALK) * total;
+        const prev = this.playerPos.clone();
+        this.playerPos.copy(posAt(d));
+        const step = this.playerPos.clone().sub(prev);
+        if (step.lengthSq() < 1e-8) return { x: 1, y: 0.15, idle: true }; // arrêt : regarde vers le Hall
+        step.normalize();
+        return { x: step.dot(right), y: step.dot(up) };
+      };
+    });
+  }
+
   private frame(): void {
     const dt = Math.min(0.05, this.clock.getDelta());
     this.t += dt;
     const sc = this.scene;
+    if (this.cut && sc) {
+      const mv = this.cut(dt);
+      this.player.root.position.copy(this.playerPos);
+      sc.update?.(dt, this.t);
+      if (mv?.idle) { this.player.update(0, mv); this.player.update(dt, { x: 0, y: 0 }); }
+      else this.player.update(dt, mv ?? { x: 0, y: 0 });
+      this.engine.render();
+      this.input.endFrame();
+      return;
+    }
+    if (this.settle > 0) {
+      this.settle = Math.max(0, this.settle - dt * 2.2);
+      const k = this.settle * this.settle;
+      this.engine.setView(null, 1 + 0.045 * k);
+    }
     const paused = this.ui.isModalOpen() || this.busy;
     let move = { x: 0, y: 0 };
     if (sc && !paused) {

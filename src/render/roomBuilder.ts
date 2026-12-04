@@ -3,6 +3,7 @@ import {
   doorTexture, floorTexture, labelTexture, rugTexture, toTexture, wainscotTexture, wallTexture,
 } from './textures';
 import { BILLBOARD_Y } from './engine';
+import { glassSheen, roomAtmosphere, softShadow } from './polish';
 
 /** Dimensions communes à toutes les salles (Hub, musée, arène, casino, shop). */
 export const HALF = 6;
@@ -114,7 +115,9 @@ function doubleDoor(foreground = false): DoorHandle {
   };
 }
 
-function smallDoor(): THREE.Group {
+/** Petite porte du Hall (mur vert) : battant monté sur charnière + seuil lumineux visible quand elle s'ouvre. */
+export interface SmallDoorHandle { group: THREE.Group; setOpen: (k: number) => void }
+function smallDoor(): SmallDoorHandle {
   const g = new THREE.Group();
   const frame = lam(TRIM);
   for (const s of [-1, 1]) {
@@ -125,10 +128,30 @@ function smallDoor(): THREE.Group {
   const top = box(1.4, 0.16, 0.22, frame);
   top.position.set(0, 2.36, 0);
   g.add(top);
+  // ouverture : lumière chaude du dehors (cachée par le battant tant que la porte est fermée)
+  const lightMat = new THREE.MeshBasicMaterial({ color: '#ffe6b0', transparent: true, opacity: 0 });
+  const doorway = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.2), lightMat);
+  doorway.position.set(0, 1.1, 0.005);
+  g.add(doorway);
+  const spillMat = new THREE.MeshBasicMaterial({ color: '#ffd890', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.6), spillMat);
+  spill.rotation.x = -Math.PI / 2;
+  spill.position.set(0, 0.015, 1.35);
+  g.add(spill);
+  const pivot = new THREE.Group();
+  pivot.position.set(-0.55, 0, 0.02);
   const leaf = box(1.1, 2.2, 0.08, [lam(WOOD_DARK), lam(WOOD_DARK), lam(WOOD_DARK), lam(WOOD_DARK), lam(doorTexture()), lam(doorTexture())]);
-  leaf.position.set(0, 1.1, 0.02);
-  g.add(leaf);
-  return g;
+  leaf.position.set(0.55, 1.1, 0);
+  pivot.add(leaf);
+  g.add(pivot);
+  return {
+    group: g,
+    setOpen: (k) => {
+      pivot.rotation.y = -k * 1.75; // s'ouvre vers l'intérieur de la salle
+      lightMat.opacity = Math.min(1, k * 1.6);
+      spillMat.opacity = 0.35 * k;
+    },
+  };
 }
 
 export interface ShellOptions {
@@ -144,6 +167,7 @@ export interface Shell {
   colliders: Box2[];
   backDoor?: DoorHandle;
   frontDoor?: DoorHandle;
+  smallDoor?: SmallDoorHandle;
   update(t: number): void;
 }
 
@@ -211,25 +235,31 @@ export function buildShell(opts: ShellOptions): Shell {
     frontDoor.group.rotation.y = Math.PI;
     g.add(frontDoor.group);
   }
+  let small: SmallDoorHandle | undefined;
   if (opts.smallDoor) {
-    const sd = smallDoor();
-    sd.position.set(-HALF + 0.12, 0, SMALL_DOOR_Z);
-    sd.rotation.y = Math.PI / 2;
-    g.add(sd);
+    small = smallDoor();
+    small.group.position.set(-HALF + 0.12, 0, SMALL_DOOR_Z);
+    small.group.rotation.y = Math.PI / 2;
+    g.add(small.group);
   }
 
-  // lumières chaudes
-  g.add(new THREE.AmbientLight('#ffe8cc', 1.6));
+  // lumières chaudes : ambiance + lumière "ciel/sol" (léger dégradé vertical) + soleil
+  g.add(new THREE.AmbientLight('#ffe8cc', 1.25));
+  g.add(new THREE.HemisphereLight('#fff4e0', '#5a3018', 0.65));
   const sun = new THREE.DirectionalLight('#fff0d0', 1.6);
   sun.position.set(6, 10, 8);
   g.add(sun);
+  // finitions : occlusion au pied des murs, flaque de lumière, poussière
+  const atmos = roomAtmosphere(g, { half: HALF, wallH: WALL_H });
 
   return {
     group: g,
     colliders,
     backDoor,
     frontDoor,
+    smallDoor: small,
     update(t: number) {
+      atmos(t);
       for (const d of [backDoor, frontDoor]) {
         const b = d?.group.userData.barrier as THREE.Mesh | undefined;
         if (b?.visible) (b.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.2 * Math.sin(t * 3);
@@ -253,6 +283,7 @@ export function bench(x: number, z: number, alongX: boolean): { mesh: THREE.Grou
     leg.position.set(lx, 0.21, lz);
     g.add(leg);
   }
+  g.add(softShadow(alongX ? w + 0.5 : d + 0.5, alongX ? d + 0.5 : w + 0.5, 0.4));
   g.position.set(x, 0, z);
   const hw = (alongX ? w : d) / 2;
   const hd = (alongX ? d : w) / 2;
@@ -284,6 +315,7 @@ export function exhibitStand(x: number, z: number): ExhibitView {
   const base = box(1.05, 0.1, 1.05, lam(WOOD_DARK));
   base.position.y = 0.05;
   g.add(base);
+  g.add(softShadow(1.9, 1.9, 0.5));
   const panel = new THREE.Group();
   panel.position.y = 1.65;
   panel.rotation.y = Math.PI / 4;
@@ -294,6 +326,10 @@ export function exhibitStand(x: number, z: number): ExhibitView {
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), picMat);
   pic.position.z = 0.05;
   panel.add(pic);
+  // reflet de vitre qui balaie le tableau de temps en temps
+  const sheen = glassSheen(1.12, 1.12);
+  sheen.mesh.position.z = 0.06;
+  panel.add(sheen.mesh);
   const stem = box(0.08, 0.5, 0.08, lam('#c9a24a'));
   stem.position.y = 1.05;
   g.add(stem);
@@ -317,6 +353,7 @@ export function exhibitStand(x: number, z: number): ExhibitView {
     },
     update(t) {
       gem.rotation.y = t * 2;
+      sheen.update(t, x + z);
       gem.position.y = 2.75 + Math.sin(t * 3 + x) * 0.08;
     },
   };
@@ -331,6 +368,7 @@ export function armoire(x: number, z: number): { mesh: THREE.Group; box: Box2 } 
   const crown = box(1.0, 0.2, 1.95, lam('#a8683a'));
   crown.position.y = 2.8;
   g.add(crown);
+  g.add(softShadow(1.7, 2.6, 0.45));
   const split = box(0.92, 2.3, 0.04, lam(WOOD_DARK));
   split.position.set(0.0, 1.35, 0);
   g.add(split);
@@ -373,6 +411,7 @@ export function slotMachine(x: number, z: number, color: string, label: string):
 
 export function counter(x: number, z: number, label: string): { mesh: THREE.Group; box: Box2 } {
   const g = new THREE.Group();
+  g.add(softShadow(4.0, 1.7, 0.45));
   const body = box(3.2, 1.1, 0.9, [lam(WOOD), lam(WOOD), lam('#c9a24a'), lam(WOOD), lam(wainscotTexture()), lam(WOOD)]);
   body.position.y = 0.55;
   g.add(body);

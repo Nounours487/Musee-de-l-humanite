@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BILLBOARD_Y, SCREEN_RIGHT } from '../render/engine';
 import { makeRng } from '../core/rng';
+import { softShadow } from '../render/polish';
 
 /**
  * PNJ visiteurs assis sur les bancs des salles, tournés vers une réussite exposée.
@@ -110,6 +111,9 @@ export function seatedVisitor(x: number, z: number, target: THREE.Vector3, seed:
   const bill = new THREE.Group();
   bill.rotation.y = Math.PI / 4;
   g.add(bill);
+  const sh = softShadow(0.9, 0.7, 0.35, 0.02);
+  sh.position.y = 0.6; // sur l'assise du banc
+  g.add(sh);
   const H = 1.5;
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(H * 0.8, H * BILLBOARD_Y), mat);

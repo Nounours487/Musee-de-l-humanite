@@ -166,6 +166,7 @@ export function casinoAmbience(g: THREE.Group): Animated {
   g.traverse((o) => {
     if (o instanceof THREE.AmbientLight) { o.intensity = 0.75; o.color.set('#b9a2ff'); }
     if (o instanceof THREE.DirectionalLight) { o.intensity = 0.55; o.color.set('#ffd2f0'); }
+    if (o instanceof THREE.HemisphereLight) { o.intensity = 0.25; o.color.set('#c8a8ff'); }
   });
   const strips: THREE.MeshBasicMaterial[] = [];
   const W = HALF * 2;

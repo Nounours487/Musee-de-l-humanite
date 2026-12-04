@@ -1,3 +1,4 @@
+import { softShadow } from '../render/polish';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import type { MechanicId } from '../data/progression';
@@ -23,9 +24,7 @@ export function penguinMesh(x: number, z: number): { group: THREE.Group; update:
   mesh.position.y = (H * BILLBOARD_Y) / 2 + 0.05;
   bill.add(mesh);
   group.add(bill);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
+  const shadow = softShadow(1.0, 0.85, 0.5, 0.02);
   group.add(shadow);
   // bulle « ! »
   const c = document.createElement('canvas');

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BILLBOARD_Y } from './engine';
+import { softShadow } from './polish';
 import { toTexture } from './textures';
 import { artBottomRow, getAccessory, getHat, hatCanvas, hatFit } from '../data/hats';
 import { applySkin, getSkin } from '../data/skins';
@@ -116,12 +117,8 @@ export class PlayerSprite {
     this.bill.rotation.y = Math.PI / 4;
     this.bill.add(this.mesh);
     this.root.add(this.bill);
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.38, 16),
-      new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.02;
+    // ombre douce (dégradé) sous le personnage
+    const shadow = softShadow(0.95, 0.8, 0.55, 0.02);
     this.root.add(shadow);
     this.auraMat = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     this.aura = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 24), this.auraMat);

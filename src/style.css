@@ -357,3 +357,18 @@ b, strong { font-weight: 800; }
 .stage-perk { margin-top: 3px; font-family: var(--font-body); font-weight: 800; font-size: 0.82em; color: #9dffb0; }
 .wardrobe-list .tabs { flex-wrap: nowrap; }
 .wardrobe-list .tabs .btn.tab { flex: 1 1 0; min-width: 0; padding: 7px 4px; font-size: .82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Finitions : vignette, transitions, bandes cinéma ---------- */
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.38) 100%); }
+#hud, #prompt, #toasts { z-index: 10; }
+#fade { transition: opacity .32s cubic-bezier(.45, 0, .25, 1); background: radial-gradient(ellipse at center, #120804 0%, #000 70%); }
+#cinebars { position: fixed; inset: 0; pointer-events: none; z-index: 15; }
+#cinebars .cb { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .5s cubic-bezier(.45, 0, .25, 1); }
+#cinebars .top { top: 0; }
+#cinebars .bottom { bottom: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 28px; overflow: hidden; }
+#cinebars .bottom span { font-family: var(--font-title); font-weight: 500; font-size: 15px; color: #e2cfa6; opacity: 0; transition: opacity .4s .4s; letter-spacing: .04em; }
+#cinebars.on .cb { height: 9vh; }
+#cinebars.on .bottom span { opacity: .85; }
+#cinebars.on ~ #fade { opacity: 0; }
+body:has(#cinebars.on) #hud { opacity: 0; transition: opacity .3s; }
+#hud { transition: opacity .3s; }

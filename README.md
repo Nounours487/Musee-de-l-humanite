@@ -65,6 +65,11 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 
 Chaque attaque spéciale affiche d'abord un avertissement (ligne ou cercle rouge, ombre, flèche au sol, trou signalé en vert) avant de frapper. Code : `src/boss/hazards.ts`, et les listes `patterns` dans `src/data/bosses.ts`.
 
+### Ambiance et finitions
+- **Arrivée** : à chaque lancement, courte cinématique (~4 s, Espace / Entrée / clic pour passer) : la petite porte du mur vert s'ouvre, le visiteur entre dans le Hall, puis Kernel l'accueille. Code : `playEntrance` dans `src/world/game.ts`.
+- **Finitions communes** (`src/render/polish.ts`) : ombres douces sous les personnages et les meubles, occlusion au pied des murs, flaques de lumière, poussière dans la lumière, reflets de vitre sur les tableaux, vignette, transitions en fondu avec léger recadrage.
+- **Arène de Snowden** : sol de salle d'archives (dalles techniques, grilles, goulottes lumineuses) entouré d'une bordure de parquet du musée.
+
 ### Personnages jouables (onglet « Personnages » du vestiaire)
 | Personnage | Apparence | Bonus | Déblocage |
 |---|---|---|---|
