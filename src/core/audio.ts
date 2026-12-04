@@ -7,6 +7,15 @@ class AudioManager {
   private musicTimer: number | null = null;
   musicOn = true;
 
+  constructor() {
+    // onglet en arrière-plan : on coupe le son (musique comprise), on le rend au retour
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) void this.ctx.suspend();
+      else void this.ctx.resume();
+    });
+  }
+
   private ensure(): AudioContext | null {
     if (!this.ctx) {
       try {

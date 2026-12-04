@@ -29,6 +29,8 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'aura-rose', slot: 'aura', name: 'Aura rose bonbon', color: '#ff6ad8', unlock: { type: 'ptc', price: 35 } },
   { id: 'aura-flamme', slot: 'aura', name: 'Aura de flammes', color: '#ff6a1a', unlock: { type: 'ptc', price: 60 } },
   { id: 'aura-arcenciel', slot: 'aura', name: 'Aura arc-en-ciel', color: 'rainbow', unlock: { type: 'ptc', price: 150 } },
+  // easter egg : se débloque avec le code secret (zszsqdqdba / ↑↓↑↓←→←→BA)
+  { id: 'aura-konami', slot: 'aura', name: 'Aura 8-bit', color: 'konami', unlock: { type: 'secret' } },
   // Skins : changent tout le corps (voir skins.ts)
   ...SKINS.map((k, i): Cosmetic => ({ id: k.id, slot: 'skin', name: k.name, color: k.swatch,
     unlock: i === 0 ? { type: 'free' } : { type: 'ptc', price: [0, 40, 50, 70, 60, 80, 90, 100, 120][i] ?? 80 } })),

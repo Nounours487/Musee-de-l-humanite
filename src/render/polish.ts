@@ -48,7 +48,7 @@ function gradientTex(stops: [number, string][], w = 4, h = 64, vertical = true):
 }
 
 let glowTex: THREE.Texture | null = null;
-function radialGlow(): THREE.Texture {
+export function radialGlow(): THREE.Texture {
   if (glowTex) return glowTex;
   const c = document.createElement('canvas');
   c.width = c.height = 64;

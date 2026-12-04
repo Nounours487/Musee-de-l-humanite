@@ -14,6 +14,7 @@ import { buildSecretRoom } from './secretRoom';
 import { UI } from '../ui/ui';
 import { buildCasino, buildHub, buildMuseumRoom, buildShop } from './scenes';
 import type { GameApi, Interactable, SceneHandle } from './types';
+import { konamiFx, listenKonami } from './konami';
 
 const SPEED = 4.2;
 const RADIUS = 0.32;
@@ -44,10 +45,34 @@ export class Game implements GameApi {
     window.addEventListener('keydown', kick);
     window.addEventListener('click', kick);
     this.engine.renderer.setAnimationLoop(() => this.frame());
+    listenKonami(() => this.secretCode());
     await titleScreen(this.store.hasProgress());
     // Arrivée : courte cinématique par la petite porte du Hall (passable), puis accueil du pingouin (onEnter du Hall).
     this.pendingEntrance = true;
     await this.goTo({ kind: 'hub' }, undefined, false);
+  }
+
+  /** Easter egg zszsqdqdba : pluie de pièces 8-bit, bonus et aura secrète la 1re fois, mode rétro à bascule. */
+  private secretCode(): void {
+    const KONAMI_FLAG = -3;
+    const d = this.store.data;
+    konamiFx();
+    audio.sfx('success');
+    setTimeout(() => audio.sfx('coin'), 350);
+    const retro = document.body.classList.toggle('retro');
+    if (!d.introsSeen.includes(KONAMI_FLAG)) {
+      d.introsSeen.push(KONAMI_FLAG);
+      d.ptc += 100;
+      if (!d.owned.includes('aura-konami')) d.owned.push('aura-konami');
+      d.equipped.aura = 'aura-konami';
+      this.store.save();
+      this.applyCosmetics();
+      this.ui.toast('🐧 Kernel : « Haut, bas, haut, bas… Tu connais les classiques ! »', 'good');
+      setTimeout(() => this.ui.toast('🎁 +100 PTC et Aura 8-bit débloquée (vestiaire)', 'good'), 700);
+      setTimeout(() => this.ui.toast('📺 Mode rétro activé · retapez le code pour l’enlever', 'info'), 1400);
+    } else {
+      this.ui.toast(retro ? '📺 Mode rétro activé · retapez le code pour l’enlever' : '📺 Mode rétro désactivé', 'info');
+    }
   }
 
   applyCosmetics(): void {

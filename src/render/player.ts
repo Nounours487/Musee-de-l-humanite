@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BILLBOARD_Y } from './engine';
-import { softShadow } from './polish';
+import { radialGlow, softShadow } from './polish';
 import { toTexture } from './textures';
 import { artBottomRow, getAccessory, getHat, hatCanvas, hatFit } from '../data/hats';
 import { applySkin, getSkin } from '../data/skins';
@@ -70,6 +70,8 @@ function recolor(img: HTMLImageElement | HTMLCanvasElement, target: string): HTM
 /** Ligne des yeux, sous le haut du crâne, en largeurs de tête. */
 const ACC_EYE = 0.86;
 
+/** Palette "8-bit" de l'aura secrète (easter egg). */
+export const KONAMI = ['#3dff8a', '#ff3df0', '#3dd8ff', '#ffe03d'];
 const RAINBOW = ['#e03030', '#e09020', '#d8d020', '#30c040', '#3070e0', '#8a40d8'];
 
 export class PlayerSprite {
@@ -100,6 +102,7 @@ export class PlayerSprite {
   private acc: THREE.Mesh;
   private accMat: THREE.MeshBasicMaterial;
   private auraRainbow = false;
+  private auraKonami = false;
   private hatMat: THREE.MeshBasicMaterial;
   private t = 0;
   private animT = 0;
@@ -107,6 +110,9 @@ export class PlayerSprite {
   private modeT = 0;
   private facing = { x: 0, y: -1 };
   private lastHoriz = 1;
+  /** petits nuages de poussière laissés à chaque pas (position monde mémorisée) */
+  private puffs: { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; age: number; wx: number; wz: number }[] = [];
+  private lastStep = -1;
   ready = false;
 
   constructor() {
@@ -120,6 +126,15 @@ export class PlayerSprite {
     // ombre douce (dégradé) sous le personnage
     const shadow = softShadow(0.95, 0.8, 0.55, 0.02);
     this.root.add(shadow);
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({ map: radialGlow(), color: '#f4e6c8', transparent: true, opacity: 0, depthWrite: false });
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.22), mat);
+      pm.rotation.x = -Math.PI / 2;
+      pm.position.y = 0.025;
+      pm.visible = false;
+      this.root.add(pm);
+      this.puffs.push({ m: pm, mat, age: 9, wx: 0, wz: 0 });
+    }
     this.auraMat = new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     this.aura = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 24), this.auraMat);
     this.aura.rotation.x = -Math.PI / 2;
@@ -177,7 +192,7 @@ export class PlayerSprite {
     x.imageSmoothingEnabled = def.kind === 'sprite';
     const ox = (c.width - f.w * kx) / 2, oy = c.height - f.h * ky - 8 * scale;
     if (o.aura && o.aura !== 'none') {
-      x.strokeStyle = o.aura === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 200) % RAINBOW.length] : o.aura;
+      x.strokeStyle = o.aura === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 200) % RAINBOW.length] : o.aura === 'konami' ? KONAMI[Math.floor(performance.now() / 170) % KONAMI.length] : o.aura;
       x.lineWidth = 5 * scale; x.globalAlpha = 0.7;
       x.beginPath(); x.ellipse(ox + f.anchorX * f.w * kx, oy + f.h * ky - 3 * scale, f.w * 0.5 * kx, 8 * scale, 0, 0, Math.PI * 2); x.stroke();
       x.globalAlpha = 1;
@@ -273,8 +288,9 @@ export class PlayerSprite {
   setAura(color: string): void {
     this.auraColor = color;
     this.auraRainbow = color === 'rainbow';
+    this.auraKonami = color === 'konami';
     this.aura.visible = color !== 'none';
-    if (color !== 'none' && !this.auraRainbow) this.auraMat.color.set(color);
+    if (color !== 'none' && !this.auraRainbow && !this.auraKonami) this.auraMat.color.set(color);
   }
 
   private setFrame(name: string, flip: boolean, bob = 0): void {
@@ -338,6 +354,7 @@ export class PlayerSprite {
       this.auraMat.opacity = 0.45 + 0.25 * Math.sin(this.t * 4);
       this.aura.scale.setScalar(1 + 0.08 * Math.sin(this.t * 4));
       if (this.auraRainbow) this.auraMat.color.setHSL((this.t * 0.4) % 1, 0.9, 0.6);
+      if (this.auraKonami) this.auraMat.color.set(KONAMI[Math.floor(this.t * 6) % KONAMI.length]);
     }
     const moving = move.x !== 0 || move.y !== 0;
     if (moving) {
@@ -361,6 +378,22 @@ export class PlayerSprite {
     if (this.char.kind !== 'sprite') this.bill.rotation.z = moving ? Math.sin(this.animT * 12) * 0.025 : 0;
     if (this.char.kind === 'sprite') this.bill.rotation.z = moving ? Math.sin(this.animT * (this.char.sprite?.waddle ? 14 : 9)) * (this.char.sprite?.waddle ? 0.12 : 0.05) : 0;
     const step = Math.floor(this.animT * 8);
+    // poussière de pas : un petit nuage tous les deux pas, qui reste au sol et s'estompe
+    if (moving && step !== this.lastStep && step % 2 === 0) {
+      const p = this.puffs.reduce((a, b) => (b.age > a.age ? b : a));
+      p.age = 0; p.wx = this.root.position.x; p.wz = this.root.position.z + 0.05;
+    }
+    this.lastStep = step;
+    for (const p of this.puffs) {
+      p.age += dt;
+      const k = p.age / 0.55;
+      p.m.visible = k < 1;
+      if (k >= 1) continue;
+      p.m.position.x = p.wx - this.root.position.x;
+      p.m.position.z = p.wz - this.root.position.z;
+      p.m.scale.setScalar(0.7 + k * 1.1);
+      p.mat.opacity = 0.32 * (1 - k);
+    }
     const bob = moving ? Math.abs(Math.sin(this.animT * 12)) * 0.07 : 0;
     const { x, y } = this.facing;
     const ang = Math.atan2(y, x); // 0 = droite, PI/2 = haut

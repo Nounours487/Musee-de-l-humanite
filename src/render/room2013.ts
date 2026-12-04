@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { screenTexture } from '../boss/arenaDecor';
+import { hackerFloor, screenTexture } from '../boss/arenaDecor';
 import { HALF, WALL_H } from './roomBuilder';
 import { labelTexture } from './textures';
 
@@ -17,6 +17,11 @@ const basic = (c: string) => new THREE.MeshBasicMaterial({ color: c });
 export function decorate2013(g: THREE.Group, playerPos: () => THREE.Vector3): (t: number) => void {
   const ticks: ((t: number) => void)[] = [];
   const W = HALF - 0.05;
+
+  // sol « hacker vert », le même que l'arène du boss Snowden (continuité visuelle avec l'année clé)
+  const floor = hackerFloor({ cables: false, rug: false, glows: [[-4.2, -2.8, 1.8], [-0.9, -4.4, 1.8], [0.4, 0.6, 3.0], [4.2, 2.2, 1.6]] });
+  g.add(floor.group);
+  ticks.push(floor.tick);
 
   // bannière au-dessus de la porte de sortie
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6),

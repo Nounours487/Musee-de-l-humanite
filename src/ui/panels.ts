@@ -74,8 +74,8 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
       cv.className = `hat-preview ${owned || c.unlock.type !== 'secret' ? '' : 'mystery'}`;
       return cv;
     }
-    const bg = c.color === 'rainbow' ? 'linear-gradient(90deg,#e03030,#e0c030,#30c040,#3070e0,#8a40d8)' : c.color === 'none' ? 'repeating-linear-gradient(45deg,#0003 0 6px,#fff1 6px 12px)' : c.color;
-    return h('div', { class: `swatch ${c.slot === 'aura' && c.color !== 'none' ? 'aura-swatch' : ''}`, style: { background: bg, ...(c.slot === 'aura' && c.color !== 'none' && c.color !== 'rainbow' ? { boxShadow: `0 0 14px ${c.color}` } : {}) } });
+    const bg = c.color === 'rainbow' ? 'linear-gradient(90deg,#e03030,#e0c030,#30c040,#3070e0,#8a40d8)' : c.color === 'konami' ? (owned ? 'conic-gradient(#3dff8a 0 25%,#ff3df0 0 50%,#3dd8ff 0 75%,#ffe03d 0)' : 'repeating-linear-gradient(45deg,#0005 0 6px,#fff1 6px 12px)') : c.color === 'none' ? 'repeating-linear-gradient(45deg,#0003 0 6px,#fff1 6px 12px)' : c.color;
+    return h('div', { class: `swatch ${c.slot === 'aura' && c.color !== 'none' ? 'aura-swatch' : ''}`, style: { background: bg, ...(c.slot === 'aura' && c.color !== 'none' && c.color !== 'rainbow' && c.color !== 'konami' ? { boxShadow: `0 0 14px ${c.color}` } : {}) } });
   };
   const list = h('div', { class: 'wardrobe-list' });
   const render = () => {
@@ -122,18 +122,19 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
       const equipped = eq()[c.slot] === c.id;
       const hat = c.unlock.type === 'secret' ? getHat(c.id) : undefined;
       const skin = getSkin(c.id);
-      const label = hat && !owned ? '???' : c.name;
+      const secretAura = c.color === 'konami' && !owned;
+      const label = (hat || secretAura) && !owned ? '???' : c.name;
       const btn = h('button', { class: `cos cos-card ${equipped ? 'equipped' : ''} ${owned ? '' : 'locked'}`, title: hat && !owned ? `Indice : ${hat.hint}` : skin?.desc ?? '' },
         swatchOf(c, owned),
         h('div', { text: label }),
         hat ? h('div', { class: 'rarity', style: { color: RARITY_COLOR[hat.rarity] }, text: hat.rarity }) : null,
         skin && owned ? h('div', { class: 'muted small', text: skin.desc }) : null,
-        h('div', { class: `small ${owned ? 'muted' : 'price'}`, text: equipped ? '✔ Porté' : owned ? 'Porter' : hat ? `Indice : ${hat.hint}` : unlockLabel(c) })) as HTMLButtonElement;
+        h('div', { class: `small ${owned ? 'muted' : 'price'}`, text: equipped ? '✔ Porté' : owned ? 'Porter' : hat ? `Indice : ${hat.hint}` : secretAura ? 'Indice : un vieux code de triche…' : unlockLabel(c) })) as HTMLButtonElement;
       btn.addEventListener('mouseenter', () => { if (!(hat && !owned)) void drawPreview(c); });
       btn.addEventListener('mouseleave', () => void drawPreview());
       btn.addEventListener('click', () => {
         if (!owned) {
-          if (c.unlock.type === 'secret') { ui.toast('Chapeau secret : trouvez-le dans le musée !', 'bad'); return; }
+          if (c.unlock.type === 'secret') { ui.toast(hat ? 'Chapeau secret : trouvez-le dans le musée !' : 'Secret : les vrais joueurs connaissent le code…', 'bad'); return; }
           if (c.unlock.type !== 'ptc') { ui.toast('Se débloque en battant un boss.', 'bad'); return; }
           if (!store.spendPtc(c.unlock.price)) { ui.toast('Pas assez de PTC.', 'bad'); return; }
           store.data.owned.push(c.id);

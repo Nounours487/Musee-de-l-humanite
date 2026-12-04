@@ -66,8 +66,9 @@ export function buildArenaDecor(g: THREE.Group, theme: ArenaTheme): (t: number) 
   if (theme === 'surveillance') {
     // Sol "hacker vert" : dallage sombre, grille matricielle verte, glyphes de code et pluie de code animée,
     // goulottes de câbles lumineuses et lueurs vertes discrètes.
-    g.add(surveillanceFloor());
-    ticks.push(surveillanceFloorTick);
+    const fl = hackerFloor();
+    g.add(fl.group);
+    ticks.push(fl.tick);
     // baies de serveurs le long du mur du fond, avec LED clignotantes
     for (let i = 0; i < 4; i++) {
       const x = -4.6 + i * 1.3;
@@ -145,12 +146,22 @@ export function buildArenaDecor(g: THREE.Group, theme: ArenaTheme): (t: number) 
 }
 
 /* ---------- Sol de l'arène de Snowden ---------- */
-let floorTick: (t: number) => void = () => {};
-const surveillanceFloorTick = (t: number) => floorTick(t);
 
 
-/** Sol "hacker vert" : dalles quasi noires, joints verts lumineux, glyphes de code, pluie de code animée. */
-function surveillanceFloor(): THREE.Group {
+export interface HackerFloorOpts {
+  /** goulottes de données vers les baies de serveurs (arène de Snowden) */
+  cables?: boolean;
+  /** tapis-terminal « ARCHIVES » au centre */
+  rug?: boolean;
+  /** centres des lueurs vertes [x, z, rayon] */
+  glows?: [number, number, number][];
+}
+
+/**
+ * Sol "hacker vert" : dalles quasi noires, joints verts lumineux, glyphes de code, pluie de code animée.
+ * Utilisé par l'arène de Snowden et par la salle 2013 (continuité visuelle).
+ */
+export function hackerFloor(o: HackerFloorOpts = {}): { group: THREE.Group; tick: (t: number) => void } {
   const grp = new THREE.Group();
   const S = HALF * 2;
   const PX = 32; // pixels par mètre
@@ -252,7 +263,7 @@ function surveillanceFloor(): THREE.Group {
 
   // goulottes de câbles lumineuses qui mènent aux baies de serveurs (impulsions de données)
   const pulseMat = new THREE.MeshBasicMaterial({ color: '#3dff9a', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
-  const lines: [number, number, number, number][] = [[-4.6, -5.2, -4.6, 1.5], [-0.7, -5.2, -0.7, 0.5], [-4.6, 1.5, 3.5, 1.5]];
+  const lines: [number, number, number, number][] = o.cables === false ? [] : [[-4.6, -5.2, -4.6, 1.5], [-0.7, -5.2, -0.7, 0.5], [-4.6, 1.5, 3.5, 1.5]];
   const pulses: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; o: number }[] = [];
   for (const [ax, az, bx, bz] of lines) {
     const len = Math.hypot(bx - ax, bz - az);
@@ -289,7 +300,7 @@ function surveillanceFloor(): THREE.Group {
   rug.rotation.x = -Math.PI / 2;
   rug.rotation.z = Math.PI / 4; // texte aligné avec l'écran
   rug.position.set(0.6, 0.012, 2.4);
-  grp.add(rug);
+  if (o.rug !== false) grp.add(rug);
 
   // lueurs vertes discrètes au sol (sous les baies et au centre)
   const glowC = document.createElement('canvas');
@@ -300,7 +311,7 @@ function surveillanceFloor(): THREE.Group {
   gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64);
   const glowTex = new THREE.CanvasTexture(glowC);
   const glows: THREE.MeshBasicMaterial[] = [];
-  for (const [px, pz, rad] of [[-2.7, -4.6, 2.2], [-4.6, -1.5, 1.8], [0.4, 0.4, 3.2], [3.2, -2.6, 1.6]] as const) {
+  for (const [px, pz, rad] of o.glows ?? [[-2.7, -4.6, 2.2], [-4.6, -1.5, 1.8], [0.4, 0.4, 3.2], [3.2, -2.6, 1.6]]) {
     const gm = new THREE.MeshBasicMaterial({ map: glowTex, color: '#2dff8a', transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending });
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2, rad * 2), gm);
     pool.rotation.x = -Math.PI / 2;
@@ -309,7 +320,7 @@ function surveillanceFloor(): THREE.Group {
     glows.push(gm);
   }
 
-  floorTick = (t) => {
+  const tick = (t: number) => {
     for (const pu of pulses) {
       const k = (t * 0.35 + pu.o) % 1;
       pu.m.position.x = pu.a.x + (pu.b.x - pu.a.x) * k;
@@ -320,5 +331,5 @@ function surveillanceFloor(): THREE.Group {
     rainMat.opacity = 0.28 + 0.05 * Math.sin(t * 1.3);
     glows.forEach((gm, i) => (gm.opacity = 0.1 + 0.035 * Math.sin(t * 0.9 + i * 1.7)));
   };
-  return grp;
+  return { group: grp, tick };
 }

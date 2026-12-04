@@ -36,7 +36,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 - **Mode libre** (menu Échap, désactivé par défaut) : à chaque porte, choisir entre relever le défi ou passer à la salle suivante ; les gardiens peuvent aussi être passés (sans récompense).
 - **Casino** : table de **roulette** européenne tenue par un croupier, **Machine à Souvenirs**, **Roue du Temps**, **Avant/Après** (dater la réussite suivante), **Dés de l'Avenir**.
 - **Boutique** : consommables (Passe-Épreuve, indices, cœurs, double PTC, boussole, **bandages**, **trousse de réanimation**), **5 armes** (pistolet, mitraillette, fusil à pompe, laser, canon) et **3 armures** (points de bouclier, esquive). Inventaire : touche **I** ; en combat, **1–5** changent d'arme et **B** utilise un bandage.
-- **Salle 2013** : décor spécial « l'année Snowden » (caméras qui suivent le joueur, écrans d'interception, dossiers classifiés) et 5 portraits d'Edward Snowden (`public/assets/room2013/portrait-1..5.jpg`).
+- **Salle 2013** : décor spécial « l'année Snowden » (caméras qui suivent le joueur, écrans d'interception, dossiers classifiés) et 5 portraits d'Edward Snowden (`public/assets/room2013/portrait-1..5.jpg`). Le sol reprend le dallage « hacker vert » de l'arène du boss Snowden (`hackerFloor` dans `src/boss/arenaDecor.ts`).
 - **Combat** : chaque coup de boss retire un demi-cœur ; **Espace** (maintenir) lève un bouclier qui pare les projectiles (jauge de 2 s, recharge en 4 s, pas de tir pendant la garde).
 - **Boutique** tenue par **Marcel**, le vendeur (derrière son comptoir, il salue quand on approche).
 - **Secrets** : une **trappe** sous le tapis à bosse du Hall mène à la **Salle -1** (cave secrète : statue dorée de Kernel +50 PTC, ordinateur KPS-OS, caisses à fouiller, coffre à code). La **Salle 6** (2011) est entièrement **à l'envers**.
@@ -68,8 +68,16 @@ Chaque attaque spéciale affiche d'abord un avertissement (ligne ou cercle rouge
 ### Ambiance et finitions
 - **Arrivée** : à chaque lancement, courte cinématique (~4 s, Espace / Entrée / clic pour passer) : la petite porte du mur vert s'ouvre, le visiteur (avec son personnage, son skin et son chapeau) entre en marchant du seuil jusqu'au Hall, puis Kernel l'accueille. Code : `playEntrance` dans `src/world/game.ts`.
 - **Finitions communes** (`src/render/polish.ts`) : ombres douces sous les personnages et les meubles, occlusion au pied des murs, flaques de lumière, poussière dans la lumière, reflets de vitre sur les tableaux, vignette, transitions en fondu avec léger recadrage.
+- **Petits détails** : nuages de poussière à chaque pas, son coupé quand l'onglet passe en arrière-plan.
 - **Appliques murales** : petites lampes en laiton à abat-jour chaud, avec halo sur le mur et léger scintillement, dans le Hall, les salles du musée et la boutique (option `sconces` de `buildShell`). Volontairement absentes des arènes de boss, de la salle 2013 (Snowden), du casino (néons) et de la Salle -1 (torches).
 - **Arène de Snowden** : sol « hacker vert » : dallage quasi noir, grille matricielle aux joints lumineux, glyphes de code, pluie de code animée, goulottes de données et lueurs vertes discrètes.
+
+### Easter egg : code secret
+Tapez **`zszsqdqdba`** (ou ↑ ↓ ↑ ↓ ← → ← → B A) n'importe où hors d'un champ de texte (`src/world/konami.ts`) :
+- bandeau « CODE SECRET ! » et pluie de pièces PTC, glyphes et confettis 8-bit ;
+- message de Kernel ;
+- la première fois : +100 PTC et l'**Aura 8-bit** (secrète, couleurs qui clignotent façon console) débloquée et portée ;
+- à chaque fois : bascule du **mode rétro** (lignes de balayage d'écran cathodique, couleurs plus vives).
 
 ### Personnages jouables (onglet « Personnages » du vestiaire)
 | Personnage | Apparence | Bonus | Déblocage |
