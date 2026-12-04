@@ -13,6 +13,7 @@ const TOKEN: Record<string, string> = {
   b: 'B', a: 'A',
 };
 
+/** Code Konami AZERTY (z s z s q d q d b a) ou flèches + B A. */
 export function listenKonami(onCode: () => void): () => void {
   let buf = '';
   const onKey = (e: KeyboardEvent) => {
@@ -23,6 +24,25 @@ export function listenKonami(onCode: () => void): () => void {
     if (!tok) { buf = ''; return; }
     buf = (buf + tok).slice(-TARGET.length);
     if (buf === TARGET) { buf = ''; onCode(); }
+  };
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
+}
+
+/**
+ * Code de raccourci « azertyuiop » (la rangée du haut d'un clavier AZERTY, tapée d'un trait) :
+ * on lit e.key, donc il faut taper ces lettres-là, quel que soit le clavier.
+ */
+export function listenWarp(onCode: () => void): () => void {
+  const WORD = 'azertyuiop';
+  let buf = '';
+  const onKey = (e: KeyboardEvent) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.key.length !== 1) return;
+    buf = (buf + e.key.toLowerCase()).slice(-WORD.length);
+    if (buf === WORD) { buf = ''; onCode(); }
   };
   window.addEventListener('keydown', onKey);
   return () => window.removeEventListener('keydown', onKey);

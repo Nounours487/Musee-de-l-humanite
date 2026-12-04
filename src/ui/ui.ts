@@ -36,6 +36,11 @@ export class UI {
     }, true);
   }
 
+  /** Ferme toutes les fenêtres ouvertes (ex. : téléportation par code secret). */
+  closeAll(): void {
+    [...this.stack].reverse().forEach((s) => s.handle.close());
+  }
+
   isModalOpen(): boolean {
     return this.stack.length > 0;
   }

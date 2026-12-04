@@ -4,7 +4,7 @@ import { audio } from '../core/audio';
 import { Input } from '../core/input';
 import { Store } from '../core/state';
 import { getCosmetic } from '../data/cosmetics';
-import type { Location } from '../data/progression';
+import { blockOf, BOSS_AFTER, checkpointOf, roomsOfBlock, type Location } from '../data/progression';
 import { buildBossFight } from '../boss/bossFight';
 import { Engine, screenToWorld } from '../render/engine';
 import { PlayerSprite } from '../render/player';
@@ -14,7 +14,7 @@ import { buildSecretRoom } from './secretRoom';
 import { UI } from '../ui/ui';
 import { buildCasino, buildHub, buildMuseumRoom, buildShop } from './scenes';
 import type { GameApi, Interactable, SceneHandle } from './types';
-import { konamiFx, listenKonami } from './konami';
+import { konamiFx, listenKonami, listenWarp } from './konami';
 import { checkSuccesses, successCount, successesPanel, unlockSuccess } from './successes';
 import { buildThanksRoom } from './thanksRoom';
 
@@ -48,6 +48,7 @@ export class Game implements GameApi {
     window.addEventListener('click', kick);
     this.engine.renderer.setAnimationLoop(() => this.frame());
     listenKonami(() => this.secretCode());
+    listenWarp(() => void this.warpToLastBoss());
     this.store.onChange(() => checkSuccesses(this.store));
     checkSuccesses(this.store);
     await titleScreen(this.store.hasProgress(), successCount(this.store));
@@ -73,6 +74,34 @@ export class Game implements GameApi {
       this.ui.toast(retro ? '📺 Mode rétro activé · retapez le code pour l’enlever' : '📺 Mode rétro désactivé', 'info');
     }
   }
+
+  /**
+   * Code « azertyuiop » : téléporte devant la porte du dernier boss (Robot Chevalier).
+   * On arrive dans la dernière salle (2046), épreuve validée et porte du fond ouverte, juste devant elle.
+   */
+  private async warpToLastBoss(): Promise<void> {
+    if (this.cut || this.warping || document.getElementById('title-screen')) return;
+    this.warping = true;
+    try {
+      const last = BOSS_AFTER[BOSS_AFTER.length - 1];
+      const d = this.store.data;
+      // salles et cartes de l'aile en cours considérées comme faites, checkpoint de la dernière aile
+      for (const r of roomsOfBlock(blockOf(last))) if (!d.clearedRooms.includes(r)) d.clearedRooms.push(r);
+      d.checkpointRoom = checkpointOf(last);
+      if (!d.introsSeen.includes(blockOf(last))) d.introsSeen.push(blockOf(last)); // pas de présentation de l'aile : on va droit au but
+      d.resume = { kind: 'room', index: last };
+      this.store.save();
+      this.ui.closeAll();
+      this.ui.toast('🌀 Code « azertyuiop » : direction le dernier gardien !', 'good');
+      audio.sfx('door');
+      await this.goTo({ kind: 'room', index: last }, 'back');
+      this.ui.closeAll();
+      this.ui.toast('🤖 Le Robot Chevalier vous attend derrière la porte du fond…', 'info');
+    } finally {
+      this.warping = false;
+    }
+  }
+  private warping = false;
 
   applyCosmetics(): void {
     const hoodie = getCosmetic(this.store.data.equipped.hoodie);

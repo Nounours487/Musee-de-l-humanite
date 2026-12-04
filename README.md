@@ -79,6 +79,9 @@ Tapez **`zszsqdqdba`** (ou ↑ ↓ ↑ ↓ ← → ← → B A) n'importe où ho
 - la première fois : succès « Rétro-gamer » (+100 PTC et l'**Aura 8-bit**, couleurs qui clignotent façon console, portée tout de suite) ;
 - à chaque fois : bascule du **mode rétro** (lignes de balayage d'écran cathodique, couleurs plus vives).
 
+### Code raccourci : `azertyuiop`
+Taper **`azertyuiop`** (hors champ de texte) téléporte devant la porte du dernier gardien : salle 41 (2046), épreuves de la dernière aile validées, porte du fond ouverte, checkpoint salle 36. Il suffit d'appuyer sur E pour affronter le Robot Chevalier.
+
 ### Écran de connexion
 Façade du musée la nuit (murs vert et bordeaux, lambris, appliques, poussière dorée), frise des 41 années qui défile, Kernel qui fait signe. On entre **uniquement en cliquant** sur le billet « ▶ Cliquer pour jouer ».
 
