@@ -1,4 +1,5 @@
 import { audio } from '../core/audio';
+import { loseFx, winFx } from './fx';
 import { h } from '../ui/dom';
 import { croupierCanvas, type CroupierPose } from './croupier';
 import type { CasinoGame } from './types';
@@ -152,8 +153,8 @@ export const roulette: CasinoGame = {
       if (n) parts.push(n % 2 ? 'impair' : 'pair', n <= 18 ? 'manque' : 'passe');
       setPose('announce');
       say.textContent = `Le ${parts.join(', ')} !`;
-      if (win) { store.data.ptc += win; store.save(); audio.sfx('success'); fb.textContent = `Gagné : +${win} PTC !`; fb.className = 'feedback good'; }
-      else { audio.sfx('fail'); fb.textContent = `Perdu (${total()} PTC). Retentez votre chance !`; fb.className = 'feedback bad'; }
+      if (win) { store.data.ptc += win; store.save(); audio.sfx('success'); winFx(win, win >= total() * 10); fb.textContent = `Gagné : +${win} PTC !`; fb.className = 'feedback good'; }
+      else { audio.sfx('fail'); loseFx(total()); fb.textContent = `Perdu (${total()} PTC). Retentez votre chance !`; fb.className = 'feedback bad'; }
       bets.clear();
       spinning = false;
       spinBtn.disabled = false;

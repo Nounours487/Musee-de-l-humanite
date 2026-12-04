@@ -1,4 +1,5 @@
 import { audio } from '../core/audio';
+import { loseFx, winFx } from './fx';
 import { h } from '../ui/dom';
 import type { CasinoGame } from './types';
 
@@ -47,8 +48,8 @@ export const slotMachine: CasinoGame = {
           let win = 0;
           if (a.s === b.s && b.s === c.s) win = bet * a.pay;
           else if (a.s === b.s || b.s === c.s || a.s === c.s) win = Math.round(bet * 1.5);
-          if (win) { store.data.ptc += win; store.save(); audio.sfx('coin'); fb.textContent = `Gagné : +${win} PTC !`; fb.className = 'feedback good'; }
-          else { fb.textContent = 'Perdu… Retentez votre chance !'; fb.className = 'feedback bad'; }
+          if (win) { store.data.ptc += win; store.save(); audio.sfx('coin'); winFx(win, win >= bet * 10); fb.textContent = `Gagné : +${win} PTC !`; fb.className = 'feedback good'; }
+          else { loseFx(bet); fb.textContent = 'Perdu… Retentez votre chance !'; fb.className = 'feedback bad'; }
           refresh();
         }
       }, 70);

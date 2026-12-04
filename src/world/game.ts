@@ -54,6 +54,8 @@ export class Game implements GameApi {
     this.player.setHoodie(hoodie?.color ?? '#c8282a');
     this.player.setAura(aura?.color ?? 'none');
     this.player.setHat(this.store.data.equipped.hat);
+    this.player.setSkin(this.store.data.equipped.skin);
+    this.player.setAccessory(this.store.data.equipped.accessory);
   }
 
   private build(loc: Location, from: 'front' | 'back'): SceneHandle {

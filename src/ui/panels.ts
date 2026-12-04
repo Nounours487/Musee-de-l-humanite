@@ -1,6 +1,7 @@
 import { audio } from '../core/audio';
 import type { Store } from '../core/state';
-import { COSMETICS, type Cosmetic } from '../data/cosmetics';
+import { COSMETICS, type Cosmetic, type CosmeticSlot } from '../data/cosmetics';
+import { getSkin } from '../data/skins';
 import { getHat, hatCanvas, HATS, RARITY_COLOR } from '../data/hats';
 import { SHOP_ITEMS } from '../data/shopItems';
 import { ARMORS, getArmor, getWeapon, WEAPONS, type Weapon } from '../data/equipment';
@@ -31,55 +32,87 @@ function unlockLabel(c: Cosmetic): string {
   return '';
 }
 
-export function wardrobePanel(ui: UI, store: Store, apply: () => void): void {
+export type PreviewFn = (o: { hoodie: string; skin?: string; hat?: string; accessory?: string; aura?: string }) => HTMLCanvasElement | null;
+
+const SLOT_TABS: [CosmeticSlot, string][] = [['skin', '🧍 Skins'], ['hoodie', '👕 Sweats'], ['hat', '🎩 Chapeaux'], ['accessory', '🕶️ Accessoires'], ['aura', '✨ Auras']];
+const SLOT_DEFAULT: Record<CosmeticSlot, string> = { skin: 'skin-normal', hoodie: 'hoodie-rouge', hat: 'hat-aucun', accessory: 'acc-aucun', aura: 'aura-aucune' };
+
+/** Vestiaire : onglets (skins, sweats, chapeaux, accessoires, auras) + aperçu du personnage en direct (survol = essayage). */
+export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?: PreviewFn): void {
   const body = h('div', { class: 'wardrobe' });
-  const isOwned = (c: Cosmetic) => c.id === 'hat-aucun' || store.data.owned.includes(c.id);
-  const render = () => {
-    body.innerHTML = '';
-    body.append(h('div', { class: 'wallet', text: `💰 ${store.data.ptc} PTC` }));
-    const found = HATS.filter((x) => store.data.owned.includes(x.id)).length;
-    for (const slot of ['hoodie', 'aura', 'hat'] as const) {
-      body.append(h('h3', { text: slot === 'hoodie' ? 'Sweats' : slot === 'aura' ? 'Auras' : `🎩 Chapeaux secrets (${found} / ${HATS.length})` }));
-      const grid = h('div', { class: 'cos-grid' });
-      for (const c of COSMETICS.filter((x) => x.slot === slot)) {
-        const owned = isOwned(c);
-        const equipped = (store.data.equipped[slot] ?? (slot === 'hat' ? 'hat-aucun' : '')) === c.id;
-        const hat = getHat(c.id);
-        let swatch: HTMLElement;
-        if (hat) {
-          const cv = hatCanvas(c.id);
-          cv.className = `hat-preview ${owned ? '' : 'mystery'}`;
-          swatch = cv;
-        } else {
-          const bg = c.color === 'rainbow' ? 'linear-gradient(90deg,#e03030,#e0c030,#30c040,#3070e0,#8a40d8)' : c.color === 'none' ? 'transparent' : c.color;
-          swatch = h('div', { class: 'swatch', style: { background: bg } });
-        }
-        const label = hat && !owned ? '???' : c.name;
-        const btn = h('button', { class: `cos ${equipped ? 'equipped' : ''} ${owned ? '' : 'locked'}`, title: hat && !owned ? `Indice : ${hat.hint}` : '' },
-          swatch,
-          h('div', { text: label }),
-          hat ? h('div', { class: 'rarity', style: { color: RARITY_COLOR[hat.rarity] }, text: hat.rarity }) : null,
-          h('div', { class: 'muted small', text: equipped ? '✔ Porté' : owned ? 'Porter' : hat ? `Indice : ${hat.hint}` : unlockLabel(c) })) as HTMLButtonElement;
-        btn.addEventListener('click', () => {
-          if (!owned) {
-            if (c.unlock.type === 'secret') { ui.toast('Chapeau secret : trouvez-le dans le musée !', 'bad'); return; }
-            if (c.unlock.type !== 'ptc') { ui.toast('Se débloque en battant un boss.', 'bad'); return; }
-            if (!store.spendPtc(c.unlock.price)) { ui.toast('Pas assez de PTC.', 'bad'); return; }
-            store.data.owned.push(c.id);
-            audio.sfx('coin');
-          }
-          store.data.equipped[slot] = c.id;
-          store.save();
-          audio.sfx('click');
-          apply();
-          render();
-        });
-        grid.append(btn);
-      }
-      body.append(grid);
-    }
+  let tab: CosmeticSlot = 'skin';
+  const isOwned = (c: Cosmetic) => c.unlock.type === 'free' || store.data.owned.includes(c.id);
+  const eq = () => ({ ...SLOT_DEFAULT, ...store.data.equipped } as Record<CosmeticSlot, string>);
+  const stage = h('div', { class: 'wardrobe-stage' });
+  const stageName = h('div', { class: 'stage-name' });
+  const drawPreview = (tryOn?: Cosmetic) => {
+    const e = eq();
+    if (tryOn) e[tryOn.slot] = tryOn.id;
+    const col = (id: string) => COSMETICS.find((c) => c.id === id)?.color ?? 'none';
+    const cv = preview?.({ hoodie: col(e.hoodie), skin: e.skin, hat: e.hat, accessory: e.accessory, aura: col(e.aura) });
+    stage.querySelector('canvas')?.remove();
+    if (cv) { cv.className = 'stage-canvas'; stage.prepend(cv); }
+    stageName.textContent = tryOn && !isOwned(tryOn) ? `Essayage : ${tryOn.name}` : 'Votre visiteur';
   };
+  stage.append(stageName);
+  const swatchOf = (c: Cosmetic, owned: boolean): HTMLElement => {
+    if (c.color === 'hat') {
+      const cv = hatCanvas(c.id);
+      cv.className = `hat-preview ${owned || c.unlock.type !== 'secret' ? '' : 'mystery'}`;
+      return cv;
+    }
+    const bg = c.color === 'rainbow' ? 'linear-gradient(90deg,#e03030,#e0c030,#30c040,#3070e0,#8a40d8)' : c.color === 'none' ? 'repeating-linear-gradient(45deg,#0003 0 6px,#fff1 6px 12px)' : c.color;
+    return h('div', { class: `swatch ${c.slot === 'aura' && c.color !== 'none' ? 'aura-swatch' : ''}`, style: { background: bg, ...(c.slot === 'aura' && c.color !== 'none' && c.color !== 'rainbow' ? { boxShadow: `0 0 14px ${c.color}` } : {}) } });
+  };
+  const list = h('div', { class: 'wardrobe-list' });
+  const render = () => {
+    list.innerHTML = '';
+    const found = HATS.filter((x) => store.data.owned.includes(x.id)).length;
+    list.append(h('div', { class: 'row tabs' }, ...SLOT_TABS.map(([id, label]) =>
+      h('button', { class: `btn tab ${tab === id ? 'primary' : ''}`, text: label, onclick: () => { tab = id; audio.sfx('click'); render(); } }))));
+    if (tab === 'hat') list.append(h('p', { class: 'muted small', text: `Chapeaux secrets trouvés : ${found} / ${HATS.length} · les autres sont en vente.` }));
+    if (tab === 'skin') list.append(h('p', { class: 'muted small', text: 'Un skin transforme tout le corps du personnage (il se combine avec la couleur du sweat).' }));
+    const grid = h('div', { class: 'cos-grid' });
+    for (const c of COSMETICS.filter((x) => x.slot === tab)) {
+      const owned = isOwned(c);
+      const equipped = eq()[tab] === c.id;
+      const hat = c.unlock.type === 'secret' ? getHat(c.id) : undefined;
+      const skin = getSkin(c.id);
+      const label = hat && !owned ? '???' : c.name;
+      const btn = h('button', { class: `cos cos-card ${equipped ? 'equipped' : ''} ${owned ? '' : 'locked'}`, title: hat && !owned ? `Indice : ${hat.hint}` : skin?.desc ?? '' },
+        swatchOf(c, owned),
+        h('div', { text: label }),
+        hat ? h('div', { class: 'rarity', style: { color: RARITY_COLOR[hat.rarity] }, text: hat.rarity }) : null,
+        skin && owned ? h('div', { class: 'muted small', text: skin.desc }) : null,
+        h('div', { class: `small ${owned ? 'muted' : 'price'}`, text: equipped ? '✔ Porté' : owned ? 'Porter' : hat ? `Indice : ${hat.hint}` : unlockLabel(c) })) as HTMLButtonElement;
+      btn.addEventListener('mouseenter', () => { if (!(hat && !owned)) drawPreview(c); });
+      btn.addEventListener('mouseleave', () => drawPreview());
+      btn.addEventListener('click', () => {
+        if (!owned) {
+          if (c.unlock.type === 'secret') { ui.toast('Chapeau secret : trouvez-le dans le musée !', 'bad'); return; }
+          if (c.unlock.type !== 'ptc') { ui.toast('Se débloque en battant un boss.', 'bad'); return; }
+          if (!store.spendPtc(c.unlock.price)) { ui.toast('Pas assez de PTC.', 'bad'); return; }
+          store.data.owned.push(c.id);
+          audio.sfx('coin');
+          ui.toast(`✨ ${c.name} débloqué !`, 'good');
+        }
+        (store.data.equipped as Record<string, string>)[c.slot] = c.id;
+        store.save();
+        audio.sfx('click');
+        apply();
+        render();
+        drawPreview();
+      });
+      grid.append(btn);
+    }
+    list.append(grid);
+    wallet.textContent = `💰 ${store.data.ptc} PTC`;
+  };
+  const wallet = h('div', { class: 'wallet big' });
+  stage.append(wallet);
+  body.append(stage, list);
   render();
+  drawPreview();
   ui.openModal({ title: '👕 Vestiaire', body, wide: true });
 }
 
@@ -87,65 +120,103 @@ const weaponStats = (w: Weapon) =>
   `Dégâts ${w.damage}${w.pellets > 1 ? ` ×${w.pellets}` : ''} · Cadence ${(1 / w.cooldown).toFixed(1)}/s · Portée ${(w.speed * w.life).toFixed(0)} m`;
 
 /** Boutique : consommables, armes et armures. */
+const THANKS = ['Merci ! Excellent choix !', 'Ah, un connaisseur !', 'Bonne chance contre le prochain gardien !', 'Ça, c’est de l’investissement !', 'Revenez quand vous voulez !'];
+
+/** Barre de statistique (0..1) avec libellé. */
+function statBar(label: string, v: number, color: string): HTMLElement {
+  return h('div', { class: 'stat' }, h('span', { text: label }),
+    h('div', { class: 'stat-track' }, h('div', { class: 'stat-fill', style: `width:${Math.round(Math.max(0.06, Math.min(1, v)) * 100)}%;background:${color}` })));
+}
+
+/** Boutique : cartes d'objets avec grosse icône, statistiques, étiquette de prix et animation d'achat. */
 export function shopPanel(ui: UI, store: Store, nextRoom: number): void {
   const body = h('div', { class: 'shop' });
   let tab: 'items' | 'weapons' | 'armors' = 'items';
-  const row = (icon: string, name: string, desc: string, status: string, btn: HTMLElement) =>
-    h('div', { class: 'shop-item' },
-      h('div', { class: 'shop-icon', text: icon }),
-      h('div', { class: 'grow' }, h('b', { text: name }), h('div', { class: 'muted small', text: desc })),
-      h('div', { class: 'muted small', text: status }), btn);
-  const buyBtn = (price: number, disabled: boolean, onBuy: () => void, label?: string) => {
-    const btn = h('button', { class: 'btn primary', text: label ?? `${price} PTC` }) as HTMLButtonElement;
-    btn.disabled = disabled || store.data.ptc < price;
+  let bubble = '';
+  let justBought = '';
+  const portrait = vendorCanvas();
+  portrait.canvas.className = 'vendor-portrait';
+  const card = (id: string, icon: string, name: string, desc: string, accent: string, stats: HTMLElement[], badge: string, btn: HTMLElement, price: number) =>
+    h('div', { class: `shop-card${justBought === id ? ' bought' : ''}${badge ? ' owned' : ''}`, style: `--accent:${accent}` },
+      h('div', { class: 'shop-card-top' }, h('div', { class: 'shop-card-icon', text: icon }), price > 0 && !badge ? h('div', { class: 'price-tag', text: `${price} PTC` }) : '',
+        badge ? h('div', { class: 'owned-badge', text: badge }) : ''),
+      h('b', { class: 'shop-card-name', text: name }),
+      h('div', { class: 'muted small shop-card-desc', text: desc }),
+      ...(stats.length ? [h('div', { class: 'stats' }, ...stats)] : []),
+      btn);
+  const buyBtn = (id: string, price: number, disabled: boolean, onBuy: () => void, label?: string) => {
+    const poor = store.data.ptc < price;
+    const btn = h('button', { class: 'btn primary', text: label ?? (poor ? `Il manque ${price - store.data.ptc} PTC` : 'Acheter') }) as HTMLButtonElement;
+    btn.disabled = disabled || poor;
     btn.addEventListener('click', () => {
       if (!store.spendPtc(price)) return;
       onBuy();
       store.save();
       audio.sfx('coin');
+      justBought = id;
+      bubble = THANKS[Math.floor(Math.random() * THANKS.length)];
+      portrait.set('show');
+      setTimeout(() => portrait.set('idle'), 900);
+      const fl = h('div', { class: 'buy-float', text: `-${price} PTC` });
+      body.append(fl);
+      setTimeout(() => fl.remove(), 1100);
       render();
+      setTimeout(() => { justBought = ''; }, 50);
     });
     return btn;
   };
+  const maxDps = Math.max(...WEAPONS.map((w) => (w.damage * w.pellets) / w.cooldown));
   const render = () => {
-    body.innerHTML = '';
+    body.querySelectorAll(':scope > :not(.buy-float)').forEach((e) => e.remove());
     const tabs = h('div', { class: 'row tabs' }, ...([['items', '🧪 Consommables'], ['weapons', '🔫 Armes'], ['armors', '🛡️ Armures']] as const).map(([id, label]) =>
-      h('button', { class: `btn ${tab === id ? 'primary' : ''}`, text: label, onclick: () => { tab = id; audio.sfx('click'); render(); } })));
-    const portrait = vendorCanvas();
-    portrait.canvas.className = 'vendor-portrait';
+      h('button', { class: `btn tab ${tab === id ? 'primary' : ''}`, text: label, onclick: () => { tab = id; bubble = ''; audio.sfx('click'); render(); } })));
     const lines = { items: 'Bandages, indices, passe-droits… de quoi survivre au musée !', weapons: 'Une bonne arme, et ces gardiens n’ont qu’à bien se tenir !', armors: 'Bien protégé, on encaisse mieux les coups. Croyez-moi !' };
-    body.append(h('div', { class: 'vendor-head' }, portrait.canvas, h('div', { class: 'croupier-bubble vendor-say', text: lines[tab] }),
-      h('div', { class: 'wallet', text: `💰 ${store.data.ptc} PTC` })), tabs);
+    body.append(h('div', { class: 'vendor-head' }, portrait.canvas, h('div', { class: `croupier-bubble vendor-say${bubble ? ' thanks' : ''}`, text: bubble || lines[tab] }),
+      h('div', { class: 'wallet big', text: `💰 ${store.data.ptc} PTC` })), tabs);
+    const grid = h('div', { class: 'shop-grid' });
     if (tab === 'items') {
       for (const it of SHOP_ITEMS) {
         const owned = it.id === 'heart' ? store.data.bonusHearts : it.id === 'double' ? (store.data.doublePtcUntilRoom >= nextRoom ? 1 : 0) : store.itemCount(it.id);
-        body.append(row(it.icon, it.name, it.description, `Possédé : ${owned}`, buyBtn(it.price, it.id === 'double' && owned > 0, () => {
+        const accent = ({ bandage: '#ff6a6a', trousse: '#ff3b6a', heart: '#ff4b8a', double: '#ffd23a', skip: '#7ad7ff', hint: '#b98aff', reveal: '#7dff9a' } as Record<string, string>)[it.id] ?? '#e8c04a';
+        grid.append(card(it.id, it.icon, it.name, it.description, accent, [], '', buyBtn(it.id, it.price, it.id === 'double' && owned > 0, () => {
           if (it.id === 'heart') store.data.bonusHearts += 1;
           else if (it.id === 'double') store.data.doublePtcUntilRoom = nextRoom;
           else store.addItem(it.id);
           ui.toast(`${it.icon} ${it.name} acheté !`, 'good');
-        })));
+        }), it.price));
+        const last = grid.lastElementChild as HTMLElement;
+        last.querySelector('.shop-card-top')!.append(h('div', { class: 'qty', text: `×${owned}` }));
       }
     } else if (tab === 'weapons') {
       for (const w of WEAPONS) {
         const has = store.data.weapons.includes(w.id);
+        const eq = store.data.weapon === w.id;
         const btn = has
-          ? h('button', { class: 'btn', text: store.data.weapon === w.id ? 'Équipée ✔' : 'Équiper', disabled: store.data.weapon === w.id ? 'true' : undefined,
+          ? h('button', { class: `btn ${eq ? '' : 'primary'}`, text: eq ? 'Équipée ✔' : 'Équiper', disabled: eq ? 'true' : undefined,
               onclick: () => { store.data.weapon = w.id; store.save(); audio.sfx('click'); render(); } })
-          : buyBtn(w.price, false, () => { store.data.weapons.push(w.id); store.data.weapon = w.id; ui.toast(`${w.icon} ${w.name} achetée et équipée !`, 'good'); });
-        body.append(row(w.icon, w.name, `${w.description} — ${weaponStats(w)}`, has ? 'Possédée' : '', btn));
+          : buyBtn(w.id, w.price, false, () => { store.data.weapons.push(w.id); store.data.weapon = w.id; ui.toast(`${w.icon} ${w.name} achetée et équipée !`, 'good'); });
+        const stats = [
+          statBar('Dégâts', (w.damage * w.pellets) / 5, '#ff6a4a'),
+          statBar('Cadence', 0.11 / w.cooldown, '#ffd23a'),
+          statBar('Portée', (w.speed * w.life) / 13, '#7ad7ff'),
+          statBar('Puissance', (w.damage * w.pellets) / w.cooldown / maxDps, '#ff4bd8'),
+        ];
+        grid.append(card(w.id, w.icon, w.name, w.description, w.color, stats, has ? (eq ? 'ÉQUIPÉE' : 'POSSÉDÉE') : '', btn, w.price));
       }
-      body.append(h('p', { class: 'muted small', text: 'En combat, les touches 1 à 5 changent d’arme parmi celles que vous possédez.' }));
     } else {
       for (const a of ARMORS) {
         const has = store.data.armors.includes(a.id);
+        const eq = store.data.armor === a.id;
         const btn = has
-          ? h('button', { class: 'btn', text: store.data.armor === a.id ? 'Équipée ✔' : 'Équiper', disabled: store.data.armor === a.id ? 'true' : undefined,
+          ? h('button', { class: `btn ${eq ? '' : 'primary'}`, text: eq ? 'Équipée ✔' : 'Équiper', disabled: eq ? 'true' : undefined,
               onclick: () => { store.data.armor = a.id; store.save(); audio.sfx('click'); render(); } })
-          : buyBtn(a.price, false, () => { store.data.armors.push(a.id); store.data.armor = a.id; ui.toast(`${a.icon} ${a.name} achetée et équipée !`, 'good'); });
-        body.append(row(a.icon, a.name, a.description, has ? 'Possédée' : '', btn));
+          : buyBtn(a.id, a.price, false, () => { store.data.armors.push(a.id); store.data.armor = a.id; ui.toast(`${a.icon} ${a.name} achetée et équipée !`, 'good'); });
+        const stats = [statBar('Bouclier', a.shields / 4, '#7ad7ff'), statBar('Esquive', a.dodge / 0.15, '#7dff9a')];
+        grid.append(card(a.id, a.icon, a.name, a.description, ['#a0a0a0', '#c9965a', '#e8c04a', '#b45cff'][ARMORS.indexOf(a)] ?? '#e8c04a', stats, has ? (eq ? 'ÉQUIPÉE' : 'POSSÉDÉE') : '', btn, a.price));
       }
     }
+    body.append(grid);
+    if (tab === 'weapons') body.append(h('p', { class: 'muted small', text: 'En combat, les touches 1 à 5 changent d’arme parmi celles que vous possédez.' }));
   };
   render();
   ui.openModal({ title: '🛒 Boutique du Musée — chez Marcel', body, wide: true });

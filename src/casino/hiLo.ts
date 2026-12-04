@@ -1,4 +1,5 @@
 import { audio } from '../core/audio';
+import { loseFx, winFx } from './fx';
 import { pick } from '../core/rng';
 import { ACHIEVEMENTS } from '../data/achievements';
 import type { Achievement } from '../data/types';
@@ -62,7 +63,7 @@ export const hiLo: CasinoGame = {
         fb.textContent = `Bien vu ! ${next.year}. Série : ${streak}.`; fb.className = 'feedback good';
         current = next;
       } else {
-        audio.sfx('fail');
+        audio.sfx('fail'); loseFx();
         fb.textContent = `Raté : ${next.year}. Vous perdez la mise.`; fb.className = 'feedback bad';
         current = null; pot = 0;
       }
@@ -70,7 +71,7 @@ export const hiLo: CasinoGame = {
     };
     const cashOut = () => {
       store.data.ptc += pot; store.save();
-      audio.sfx('success');
+      audio.sfx('success'); if (pot) winFx(pot, streak >= 4);
       fb.textContent = `Encaissé : +${pot} PTC !`; fb.className = 'feedback good';
       current = null; pot = 0;
       refresh();

@@ -40,13 +40,38 @@ export const HATS: HatDef[] = [
     draw: (c) => { const p = painter(c); p('#111', 6, 5, 20, 16); p('#f4f0e6', 10, 10, 12, 10); p('#111', 12, 12, 2, 2); p('#111', 18, 12, 2, 2); p('#f0a020', 14, 15, 4, 2); p('#3a6ac8', 6, 19, 20, 3); p('#c82a2a', 6, 21, 20, 1); } },
 ];
 
-export const getHat = (id: string) => HATS.find((h) => h.id === id);
+/** Chapeaux en vente au vestiaire (PTC), en plus des 10 chapeaux secrets. */
+export const SHOP_HATS: (HatDef & { price: number })[] = [
+  { id: 'hat-toque', name: 'Toque de chef', rarity: 'Commun', price: 30, hint: '',
+    draw: (c) => { const p = painter(c); p('#f4f4f0', 8, 14, 16, 7); p('#ffffff', 6, 4, 8, 10); p('#ffffff', 12, 2, 8, 10); p('#ffffff', 18, 4, 8, 10); p('#d8d8d0', 8, 18, 16, 1); } },
+  { id: 'hat-sorcier', name: 'Chapeau de sorcier', rarity: 'Rare', price: 60, hint: '',
+    draw: (c) => { const p = painter(c); p('#3a2a8a', 2, 19, 28, 3); for (let i = 0; i < 9; i++) p('#4a3aa8', 15 - i, 1 + i * 2, 2 + i * 2, 2); p('#ffd24a', 14, 9, 2, 2); p('#ffd24a', 18, 14, 1, 1); p('#ffd24a', 11, 15, 1, 1); p('#2a1a6a', 6, 17, 20, 2); } },
+  { id: 'hat-viking', name: 'Casque viking', rarity: 'Rare', price: 70, hint: '',
+    draw: (c) => { const p = painter(c); p('#8a8f98', 8, 9, 16, 12); p('#b0b6c0', 9, 8, 14, 3); p('#6a4a20', 7, 18, 18, 3); p('#f4ecd2', 3, 6, 4, 6); p('#f4ecd2', 1, 3, 3, 4); p('#f4ecd2', 25, 6, 4, 6); p('#f4ecd2', 28, 3, 3, 4); p('#5a5f68', 15, 9, 2, 10); } },
+  { id: 'hat-aureole', name: 'Auréole', rarity: 'Épique', price: 110, hint: '',
+    draw: (c) => { const p = painter(c); p('#ffe680', 6, 4, 20, 2); p('#ffe680', 4, 6, 3, 3); p('#ffe680', 25, 6, 3, 3); p('#ffe680', 6, 9, 20, 2); p('#fff8c8', 9, 5, 14, 1); } },
+];
 
-/** Canvas 32×24 d'un chapeau. */
+/** Accessoires (visage) : lunettes, moustache… Ils s'affichent de face et de profil. */
+export const ACCESSORIES: (HatDef & { price: number })[] = [
+  { id: 'acc-lunettes', name: 'Lunettes de soleil', rarity: 'Commun', price: 25, hint: '',
+    draw: (c) => { const p = painter(c); p('#111', 6, 9, 9, 6); p('#111', 17, 9, 9, 6); p('#111', 14, 10, 4, 2); p('#4a6a9a', 7, 10, 3, 2); p('#4a6a9a', 18, 10, 3, 2); } },
+  { id: 'acc-moustache', name: 'Moustache de gentleman', rarity: 'Commun', price: 20, hint: '',
+    draw: (c) => { const p = painter(c); p('#3a2410', 9, 16, 14, 3); p('#3a2410', 6, 15, 4, 2); p('#3a2410', 22, 15, 4, 2); p('#3a2410', 5, 13, 2, 2); p('#3a2410', 25, 13, 2, 2); } },
+  { id: 'acc-monocle', name: 'Monocle', rarity: 'Rare', price: 45, hint: '',
+    draw: (c) => { const p = painter(c); p('#d9b25a', 17, 8, 8, 1); p('#d9b25a', 17, 15, 8, 1); p('#d9b25a', 16, 9, 1, 6); p('#d9b25a', 25, 9, 1, 6); p('#cfe8ff', 17, 9, 8, 6); p('#ffffff', 18, 10, 2, 2); p('#d9b25a', 25, 15, 1, 8); } },
+  { id: 'acc-visiere', name: 'Visière cyber', rarity: 'Épique', price: 90, hint: '',
+    draw: (c) => { const p = painter(c); p('#1a1a2a', 4, 9, 24, 6); p('#3ad8ff', 5, 10, 22, 4); p('#ff3fd2', 5, 12, 22, 1); p('#ffffff', 7, 10, 4, 1); } },
+];
+
+export const getHat = (id: string) => HATS.find((h) => h.id === id) ?? SHOP_HATS.find((h) => h.id === id);
+export const getAccessory = (id: string) => ACCESSORIES.find((h) => h.id === id);
+
+/** Canvas 32×24 d'un chapeau ou d'un accessoire. */
 export function hatCanvas(id: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = 32;
   c.height = 24;
-  getHat(id)?.draw(c.getContext('2d')!);
+  (getHat(id) ?? getAccessory(id))?.draw(c.getContext('2d')!);
   return c;
 }

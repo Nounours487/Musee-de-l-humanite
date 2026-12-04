@@ -1,4 +1,5 @@
 import { audio } from '../core/audio';
+import { loseFx, winFx } from './fx';
 import { h } from '../ui/dom';
 import type { CasinoGame } from './types';
 
@@ -56,8 +57,8 @@ export const timeWheel: CasinoGame = {
         spinning = false;
         const m = SEGMENTS[target].m;
         const win = Math.round(bet * m);
-        if (win) { store.data.ptc += win; store.save(); audio.sfx(m >= 2 ? 'success' : 'coin'); fb.textContent = `×${m} : +${win} PTC !`; fb.className = 'feedback good'; }
-        else { audio.sfx('fail'); fb.textContent = '×0… La roue tourne, retentez votre chance !'; fb.className = 'feedback bad'; }
+        if (win) { store.data.ptc += win; store.save(); audio.sfx(m >= 2 ? 'success' : 'coin'); winFx(win, m >= 5); fb.textContent = `×${m} : +${win} PTC !`; fb.className = 'feedback good'; }
+        else { audio.sfx('fail'); loseFx(bet); fb.textContent = '×0… La roue tourne, retentez votre chance !'; fb.className = 'feedback bad'; }
         refresh();
       };
       requestAnimationFrame(anim);

@@ -12,11 +12,13 @@ import { getRoom } from '../data/rooms';
 import { MECHANICS } from '../mechanics/registry';
 import type { MechanicContext } from '../mechanics/types';
 import {
-  armoire, BACK_DOOR_X, bench, buildShell, counter, exhibitStand, FRONT_DOOR_X, HALF, rug, slotMachine, SMALL_DOOR_Z,
+  armoire, BACK_DOOR_X, bench, buildShell, counter, exhibitStand, FRONT_DOOR_X, HALF, rug, SMALL_DOOR_Z,
 } from '../render/roomBuilder';
 import { achievementImage } from '../render/textures';
 import { decorate2013, WALLS_2013 } from '../render/room2013';
 import { decorateUpsideDown } from '../render/upsideDown';
+import { shopDecor } from '../render/shopDecor';
+import { casinoAmbience, neonMachine, rouletteDressing } from '../render/casinoDecor';
 import { CONTROLS_HTML, exhibitPanel, shopPanel, wardrobePanel } from '../ui/panels';
 import { walletHud } from './hudCommon';
 import { MECHANIC_INTRO, penguinMesh, penguinSay, penguinTalk, TOPICS } from './penguin';
@@ -102,7 +104,7 @@ export function buildHub(game: GameApi): SceneHandle {
         await game.goTo({ kind: 'secret' }, 'front');
       },
     },
-    { pos: V(-HALF + 1.4, -0.9), radius: 1.5, label: 'E : Ouvrir le vestiaire', action: () => wardrobePanel(game.ui, store, () => game.applyCosmetics()) },
+    { pos: V(-HALF + 1.4, -0.9), radius: 1.5, label: 'E : Ouvrir le vestiaire', action: () => wardrobePanel(game.ui, store, () => game.applyCosmetics(), (o) => game.player.preview(o)) },
     {
       pos: BACK_DOOR_POS, radius: 1.6,
       label: () => (store.hasProgress() ? 'E : Reprendre la visite' : 'E : Commencer la visite'),
@@ -410,12 +412,15 @@ function rouletteTable(x: number, z: number) {
   const lamp = new THREE.PointLight('#ffd890', 4, 6);
   lamp.position.set(0, 3, 0);
   g.add(lamp);
+  lamp.intensity = 2;
+  const dressing = rouletteDressing(g);
   let lastPose = -1;
   return {
     group: g,
     box: { minX: x - 1.45, maxX: x + 1.45, minZ: z - 1.5, maxZ: z + 0.8 },
     update: (t: number) => {
       wheel.rotation.z = t * 1.5;
+      dressing.update(t);
       // le croupier lève le bras de temps en temps et cligne des yeux
       const phase = Math.floor(t * 2) % 12;
       const blink = Math.floor(t * 4) % 13 === 0;
@@ -434,12 +439,15 @@ export function buildCasino(game: GameApi, boss: number): SceneHandle {
   const shell = buildShell({ backDoor: true, frontDoor: true, leftColor: '#2a2358', rightColor: '#5a1a4a' });
   const g = shell.group;
   const colliders = shell.colliders;
+  const ambience = casinoAmbience(g);
   g.add(rug(TABLE_POS[0], TABLE_POS[1] + 0.3, 4.2, 3.4, '#5a1a4a', '#e0c040'));
   const interactables: Interactable[] = [];
+  const machines: { update: (t: number) => void }[] = [];
   const ctx = { store: game.store, ui: game.ui };
   CASINO_GAMES.slice(0, CASINO_SLOTS.length).forEach((cg, i) => {
     const [x, z] = CASINO_SLOTS[i];
-    const m = slotMachine(x, z, cg.color, cg.name.toUpperCase());
+    const m = neonMachine(x, z, cg.color, cg.name.toUpperCase());
+    machines.push(m);
     g.add(m.mesh);
     colliders.push(m.box);
     interactables.push({ pos: V(x + 0.8, z + 0.8), radius: 1.4, label: `E : ${cg.name}`, action: () => cg.open(ctx) });
@@ -457,7 +465,7 @@ export function buildCasino(game: GameApi, boss: number): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: SPAWN_FRONT.clone(), spawnFacing: { x: 0.5, y: 0.8 },
-    update: (_dt, t) => { shell.update(t); table.update(t); casinoHats.update(t); },
+    update: (_dt, t) => { shell.update(t); ambience.update(t); machines.forEach((m) => m.update(t)); table.update(t); casinoHats.update(t); },
     onEnter: () => {
       game.store.data.resume = { kind: 'casino', boss };
       game.store.save();
@@ -472,13 +480,16 @@ export function buildShop(game: GameApi, boss: number): SceneHandle {
   const g = shell.group;
   const colliders = shell.colliders;
   const c = counter(-1.4, -3.4, 'BOUTIQUE');
+  c.mesh.remove(c.mesh.children[c.mesh.children.length - 1]); // l'enseigne murale "CHEZ MARCEL" remplace le panneau
   g.add(c.mesh);
+  const decor = shopDecor(g);
+  colliders.push(...decor.colliders);
   colliders.push(c.box);
   // le vendeur, derrière son comptoir
   const vendor = vendorNpc(-1.4, -4.55, () => game.playerPos);
   g.add(vendor.group);
   colliders.push(vendor.box);
-  for (const [x, z, ax] of [[3.2, 0.6, true], [-3.0, 1.5, false]] as const) {
+  for (const [x, z, ax] of [[2.8, 1.6, true], [-3.0, 1.5, false]] as const) {
     const b = bench(x, z, ax);
     g.add(b.mesh);
     colliders.push(b.box);
@@ -497,11 +508,11 @@ export function buildShop(game: GameApi, boss: number): SceneHandle {
   return {
     group: g, colliders, interactables,
     spawn: SPAWN_FRONT.clone(), spawnFacing: { x: 0.5, y: 0.8 },
-    update: (_dt, t) => { shell.update(t); vendor.update(t); },
+    update: (_dt, t) => { shell.update(t); vendor.update(t); decor.update(t); },
     onEnter: () => {
       game.store.data.resume = { kind: 'shop', boss };
       game.store.save();
     },
-    hud: () => `<div class="hud-left"><b>🛒 Boutique</b><br><span class="muted">Échangez vos PTC contre des avantages.</span></div>${walletHud(game.store)}`,
+    hud: () => `<div class="hud-left"><div class="museum-name">40 niveaux de l'humanité</div><b>🛒 Boutique de Marcel</b><br><span class="muted">Échangez vos PTC contre des avantages.</span></div>${walletHud(game.store)}`,
   };
 }

@@ -6,12 +6,13 @@ import { getArmor, getWeapon, WEAPONS } from '../data/equipment';
 import type { BossDef, BossPattern, BossPose } from '../data/types';
 import { BILLBOARD_Y, SCREEN_RIGHT, screenToWorld } from '../render/engine';
 import { ARENA_WALLS, buildArenaDecor } from './arenaDecor';
+import { BOSS_PROJECTILE, Hazards, projectileTexture } from './hazards';
 import { buildShell, HALF } from '../render/roomBuilder';
 import { toTexture } from '../render/textures';
 import { walletHud } from '../world/hudCommon';
 import type { GameApi, SceneHandle } from '../world/types';
 
-interface Bullet { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; friendly: boolean; damage: number }
+interface Bullet { mesh: THREE.Object3D; vel: THREE.Vector3; life: number; friendly: boolean; damage: number }
 
 const ARENA = HALF - 0.5;
 const BASE_HEARTS = 5;
@@ -101,10 +102,12 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
 
   const bullets: Bullet[] = [];
   const bulletGeo = new THREE.SphereGeometry(0.18, 8, 6);
-  const enemyMat = new THREE.MeshBasicMaterial({ color: def.color });
-  const enemyCore = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const haloMat = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.3, depthWrite: false });
+  // Projectiles thématiques : dossiers (Snowden), pièces d'or (Trump), glyphes 0/1 (Hacker), éclats violets (Robot)
+  const theme = BOSS_PROJECTILE[bossIndex] ?? 'orb';
+  const enemyMats = [0, 1].map((v) => new THREE.SpriteMaterial({ map: projectileTexture(theme, def.color, v), depthWrite: false }));
   const enemyScale = bossIndex === 3 ? 1.3 : 1; // projectiles du boss final : plus gros et plus lisibles
+  const hazards = new Hazards(g, def.color, theme, ARENA);
+  let chargeDelay = 0;
   const friendlyMats = new Map<string, THREE.MeshBasicMaterial>();
   const spawnBullet = (pos: THREE.Vector3, vel: THREE.Vector3, friendly: boolean, life = 6, damage = 1, size = 0.18, color = '#3dff8a') => {
     let m: THREE.Mesh;
@@ -113,19 +116,18 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       m = new THREE.Mesh(bulletGeo, friendlyMats.get(color));
       m.scale.setScalar(size / 0.18);
     } else {
-      m = new THREE.Mesh(bulletGeo, enemyMat);
-      const core = new THREE.Mesh(bulletGeo, enemyCore);
-      core.scale.setScalar(0.5);
-      m.add(core);
-      const halo = new THREE.Mesh(bulletGeo, haloMat);
-      halo.scale.setScalar(1.8);
-      m.add(halo);
-      m.scale.setScalar(enemyScale);
+      const sp = new THREE.Sprite(enemyMats[Math.random() < 0.5 ? 0 : 1]);
+      sp.scale.setScalar(0.74 * enemyScale);
+      sp.renderOrder = 3;
+      return void addBullet(sp, pos, vel, friendly, life, damage);
     }
+    addBullet(m, pos, vel, friendly, life, damage);
+  };
+  function addBullet(m: THREE.Object3D, pos: THREE.Vector3, vel: THREE.Vector3, friendly: boolean, life: number, damage: number) {
     m.position.copy(pos).setY(0.8);
     g.add(m);
     bullets.push({ mesh: m, vel, life, friendly, damage });
-  };
+  }
 
   const maxHearts = BASE_HEARTS + store.data.bonusHearts;
   // PV du joueur en demi-cœurs
@@ -189,7 +191,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     const o = bossGroup.position;
     switch (p) {
       case 'radial': {
-        const n = 12 + bossIndex * 2;
+        const n = 9 + bossIndex; // couronne aérée : espaces larges entre les projectiles
         const off = Math.random() * Math.PI;
         for (let i = 0; i < n; i++) {
           const a = off + (i / n) * Math.PI * 2;
@@ -202,10 +204,53 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
         for (const s of [-0.28, 0, 0.28]) spawnBullet(o, d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), s).multiplyScalar(5.2 * BULLET_SPEED), false);
         break;
       }
-      case 'spiral': spiral = 1.8; break;
-      case 'charge': charge = 0.7; chargeDir.copy(toPlayer()); break;
+      case 'spiral': spiral = 1.6; break;
+      case 'charge': {
+        // ligne d'avertissement au sol, puis la charge part dans cette direction
+        chargeDir.copy(toPlayer());
+        chargeDelay = 0.85;
+        hazards.chargeWarning(o, chargeDir, 6.5 * 0.7 + 1, chargeDelay);
+        break;
+      }
+      case 'laser': {
+        // 1 rayon visé (+1 de biais pour les derniers boss), avec ligne rouge avant le tir
+        const d = toPlayer();
+        hazards.laser(o, d);
+        if (bossIndex >= 2) hazards.laser(o, d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+        break;
+      }
+      case 'zone': {
+        // cercles qui se remplissent sous le joueur et autour
+        hazards.zone(game.playerPos, 1.1);
+        for (let i = 0; i < 1 + Math.min(bossIndex, 2); i++) {
+          const a = Math.random() * Math.PI * 2;
+          hazards.zone(game.playerPos.clone().add(new THREE.Vector3(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6)), 1.0);
+        }
+        break;
+      }
+      case 'drop': {
+        // pluie d'objets (or, dossiers…) : ombres au sol avant l'impact
+        hazards.drop(game.playerPos, 0.8);
+        for (let i = 0; i < 4 + bossIndex; i++) hazards.drop(new THREE.Vector3((Math.random() * 2 - 1) * ARENA, 0, (Math.random() * 2 - 1) * ARENA), 0.75);
+        break;
+      }
+      case 'shockwave': hazards.shockwave(o, 3); break;
+      case 'wall': {
+        // pare-feu : une ligne de projectiles traverse l'arène, avec un trou signalé en vert
+        const fromLeft = Math.random() < 0.5;
+        const gapC = (Math.random() * 2 - 1) * (ARENA - 1.6);
+        const gapHalf = 1.3;
+        hazards.wallWarning(fromLeft, gapC, gapHalf, 1.0, () => {
+          for (let t = -ARENA + 0.3; t <= ARENA; t += 0.62) {
+            if (Math.abs(t - gapC) < gapHalf) continue;
+            spawnBullet(fromLeft ? new THREE.Vector3(-ARENA, 0, t) : new THREE.Vector3(t, 0, -ARENA),
+              fromLeft ? new THREE.Vector3(2.4, 0, 0) : new THREE.Vector3(0, 0, 2.4), false, 7);
+          }
+        });
+        break;
+      }
       case 'rain':
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < 6; i++) {
           const fromLeft = i % 2 === 0;
           const t = -ARENA + Math.random() * ARENA * 2;
           spawnBullet(fromLeft ? new THREE.Vector3(-ARENA, 0, t) : new THREE.Vector3(t, 0, -ARENA),
@@ -242,6 +287,7 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
     over = true;
     bullets.forEach((b) => g.remove(b.mesh));
     bullets.length = 0;
+    hazards.clear();
     bossGroup.visible = false;
     audio.sfx('success');
     store.data.bonusHearts = 0;
@@ -319,6 +365,10 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       const bp = bossGroup.position;
       if (stun > 0) {
         bill.rotation.z = Math.sin(t * 30) * 0.05;
+      } else if (chargeDelay > 0) {
+        chargeDelay -= dt; // le boss s'arrête pendant l'avertissement
+        bill.rotation.z = Math.sin(t * 40) * 0.03;
+        if (chargeDelay <= 0) { charge = 0.7; bill.rotation.z = 0; }
       } else if (charge > 0) {
         charge -= dt;
         bp.addScaledVector(chargeDir, 6.5 * dt);
@@ -332,7 +382,8 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       bill.position.y = Math.sin(t * 2.5) * 0.15;
       // attaques
       stun = Math.max(0, stun - dt);
-      if (stun <= 0) attackCd -= dt;
+      if (stun <= 0 && chargeDelay <= 0 && charge <= 0) attackCd -= dt;
+      hazards.update(dt, game.playerPos, hurtPlayer);
       // bouclier : suit lentement le joueur
       if (sh && shieldHp > 0) {
         const d = toPlayerRaw();
@@ -366,10 +417,11 @@ export function buildBossFight(game: GameApi, bossIndex: number): SceneHandle {
       const flip = (def.facing === 'right') !== playerOnRight ? -1 : 1;
       bossMesh.scale.x = size * frames.aspect[pose] * flip;
       if (spiral > 0) {
+        // Tourbillon simplifié : 2 bras, rotation lente, une salve toutes les 0,25 s → couloirs d'esquive larges et réguliers
         spiral -= dt;
-        spiralAngle += dt * 7;
-        if (Math.floor(spiral * 14) !== Math.floor((spiral + dt) * 14)) {
-          for (const k of [0, Math.PI]) spawnBullet(bp, new THREE.Vector3(Math.cos(spiralAngle + k), 0, Math.sin(spiralAngle + k)).multiplyScalar(3.4 * BULLET_SPEED), false);
+        spiralAngle += dt * 1.6;
+        if (Math.floor(spiral * 4) !== Math.floor((spiral + dt) * 4)) {
+          for (const k of [0, Math.PI]) spawnBullet(bp, new THREE.Vector3(Math.cos(spiralAngle + k), 0, Math.sin(spiralAngle + k)).multiplyScalar(3.0 * BULLET_SPEED), false);
         }
       }
       // projectiles

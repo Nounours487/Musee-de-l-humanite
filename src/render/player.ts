@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BILLBOARD_Y } from './engine';
 import { toTexture } from './textures';
-import { hatCanvas } from '../data/hats';
+import { getAccessory, getHat, hatCanvas } from '../data/hats';
+import { applySkin, getSkin } from '../data/skins';
 
 interface FrameMeta { x: number; y: number; w: number; h: number; anchorX: number }
 interface AtlasMeta { width: number; height: number; frames: Record<string, FrameMeta> }
@@ -65,6 +66,9 @@ function recolor(img: HTMLImageElement, target: string): HTMLCanvasElement {
   return c;
 }
 
+/** Hauteur (m, sous le haut de la frame) du centre de l'accessoire de visage. */
+const ACC_DY = 0.42;
+
 const RAINBOW = ['#e03030', '#e09020', '#d8d020', '#30c040', '#3070e0', '#8a40d8'];
 
 export class PlayerSprite {
@@ -81,6 +85,11 @@ export class PlayerSprite {
   private auraMat: THREE.MeshBasicMaterial;
   private auraColor = 'none';
   private hat: THREE.Mesh;
+  hatId = 'hat-aucun';
+  private skin = 'skin-normal';
+  private acc: THREE.Mesh;
+  private accMat: THREE.MeshBasicMaterial;
+  private auraRainbow = false;
   private hatMat: THREE.MeshBasicMaterial;
   private t = 0;
   private animT = 0;
@@ -111,15 +120,73 @@ export class PlayerSprite {
     this.aura.position.y = 0.03;
     this.aura.visible = false;
     this.root.add(this.aura);
-    this.hatMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+    // Rendu opaque (alphaTest) comme le corps, légèrement décalé vers la caméra : le chapeau ne passe jamais derrière la tête.
+    this.hatMat = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.hat = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.465 * BILLBOARD_Y), this.hatMat);
     this.hat.visible = false;
+    this.hat.renderOrder = 2;
     this.bill.add(this.hat);
+    // accessoire de visage (lunettes, moustache…) : visible de face et de profil
+    this.accMat = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    this.acc = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.465 * BILLBOARD_Y), this.accMat);
+    this.acc.visible = false;
+    this.acc.renderOrder = 2;
+    this.bill.add(this.acc);
+  }
+
+  /** Skin (filtre sur tout le corps, voir skins.ts). */
+  setSkin(id: string | undefined): void {
+    this.skin = getSkin(id) ? id! : 'skin-normal';
+    const op = getSkin(this.skin)?.opacity ?? 1;
+    this.mat.transparent = op < 1;
+    this.mat.opacity = op;
+    this.mat.depthWrite = op >= 1;
+    this.mat.alphaTest = op < 1 ? 0.3 : 0.5;
+    this.setHoodie(this.hoodie);
+  }
+
+  setAccessory(id: string | undefined): void {
+    if (!id || !getAccessory(id)) { this.acc.visible = false; this.accMat.map = null; return; }
+    this.accMat.map = toTexture(hatCanvas(id));
+    this.accMat.needsUpdate = true;
+    this.acc.visible = true;
+  }
+
+  /** Aperçu 2D (vestiaire) : personnage de face avec sweat, skin, chapeau et accessoire. */
+  preview(o: { hoodie: string; skin?: string; hat?: string; accessory?: string; aura?: string }, scale = 2): HTMLCanvasElement | null {
+    if (!this.ready) return null;
+    const f = this.meta.frames.front_0;
+    const color = o.hoodie === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 300) % RAINBOW.length] : o.hoodie;
+    const src = applySkin(recolor(this.img, color), o.skin);
+    const pad = 30;
+    const c = document.createElement('canvas');
+    c.width = (f.w + pad * 2) * scale;
+    c.height = (f.h + pad * 1.4) * scale;
+    const x = c.getContext('2d')!;
+    x.imageSmoothingEnabled = false;
+    const ox = pad * scale, oy = pad * 1.2 * scale;
+    if (o.aura && o.aura !== 'none') {
+      x.strokeStyle = o.aura === 'rainbow' ? RAINBOW[Math.floor(performance.now() / 200) % RAINBOW.length] : o.aura;
+      x.lineWidth = 5 * scale; x.globalAlpha = 0.7;
+      x.beginPath(); x.ellipse(c.width / 2, oy + f.h * scale - 4 * scale, f.w * 0.55 * scale, 9 * scale, 0, 0, Math.PI * 2); x.stroke();
+      x.globalAlpha = 1;
+    }
+    x.globalAlpha = getSkin(o.skin)?.opacity ?? 1;
+    x.drawImage(src, f.x, f.y, f.w, f.h, ox, oy, f.w * scale, f.h * scale);
+    x.globalAlpha = 1;
+    // chapeau / accessoire : mêmes proportions que dans le monde (0,62 m de large pour HEIGHT m de haut)
+    const px = (m: number) => (m / SCALE) * scale;
+    const cx = ox + f.anchorX * f.w * scale + px(0.02);
+    const hw = px(0.62), hh = px(0.465);
+    if (o.accessory && getAccessory(o.accessory)) x.drawImage(hatCanvas(o.accessory), cx - hw / 2, oy + px(ACC_DY) - hh / 2, hw, hh);
+    if (o.hat && getHat(o.hat)) x.drawImage(hatCanvas(o.hat), cx - hw / 2, oy + px(0.2 / BILLBOARD_Y) - hh / 2, hw, hh);
+    return c;
   }
 
   /** Chapeau porté (id de hats.ts) ou 'hat-aucun'. */
   setHat(id: string | undefined): void {
-    if (!id || id === 'hat-aucun') { this.hat.visible = false; return; }
+    this.hatId = id ?? 'hat-aucun';
+    if (!id || id === 'hat-aucun' || !getHat(id)) { this.hat.visible = false; return; }
     const tex = toTexture(hatCanvas(id));
     this.hatMat.map = tex;
     this.hatMat.needsUpdate = true;
@@ -141,10 +208,11 @@ export class PlayerSprite {
   }
 
   private variant(color: string): THREE.Texture {
-    let t = this.variants.get(color);
+    const key = `${color}|${this.skin}`;
+    let t = this.variants.get(key);
     if (!t) {
-      t = toTexture(recolor(this.img, color));
-      this.variants.set(color, t);
+      t = toTexture(applySkin(recolor(this.img, color), this.skin));
+      this.variants.set(key, t);
     }
     return t;
   }
@@ -164,8 +232,9 @@ export class PlayerSprite {
 
   setAura(color: string): void {
     this.auraColor = color;
+    this.auraRainbow = color === 'rainbow';
     this.aura.visible = color !== 'none';
-    if (color !== 'none') this.auraMat.color.set(color);
+    if (color !== 'none' && !this.auraRainbow) this.auraMat.color.set(color);
   }
 
   private setFrame(name: string, flip: boolean, bob = 0): void {
@@ -179,10 +248,15 @@ export class PlayerSprite {
     const s = flip ? -1 : 1;
     this.mesh.scale.set(w * s, h, 1);
     this.mesh.position.set(-f.anchorX * w * s, bob, 0);
-    // chapeau posé sur le haut de la tête (le haut de la frame = haut des cheveux)
-    const back = name.startsWith('back');
-    this.hat.position.set(0.02 * s, bob + h - 0.2, back ? -0.01 : 0.01);
+    // Chapeau posé sur le haut de la tête (le haut de la frame = haut des cheveux).
+    // Correctif : il était placé DERRIÈRE le sprite pour les frames de dos (marche vers le haut) et disparaissait.
+    this.hat.position.set(0.02 * s, bob + h - 0.2, 0.04);
     this.hat.scale.x = s;
+    // accessoire : de face au centre, de profil décalé vers l'avant ; masqué de dos
+    const side = name.startsWith('side') || name.startsWith('attack') || name.startsWith('hit');
+    this.acc.visible = !!this.accMat.map && !name.startsWith('back');
+    this.acc.position.set((side ? 0.09 : 0.02) * s, bob + h - ACC_DY * BILLBOARD_Y, 0.05);
+    this.acc.scale.x = side ? s * 0.6 : s;
   }
 
   play(mode: 'attack' | 'hit', dirX?: number): void {
@@ -205,6 +279,7 @@ export class PlayerSprite {
     if (this.auraColor !== 'none') {
       this.auraMat.opacity = 0.45 + 0.25 * Math.sin(this.t * 4);
       this.aura.scale.setScalar(1 + 0.08 * Math.sin(this.t * 4));
+      if (this.auraRainbow) this.auraMat.color.setHSL((this.t * 0.4) % 1, 0.9, 0.6);
     }
     const moving = move.x !== 0 || move.y !== 0;
     if (moving) {

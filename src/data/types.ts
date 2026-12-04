@@ -70,4 +70,9 @@ export interface BossDef {
   shield?: { hp: number; thresholds: number[]; turnSpeed: number; color: string };
 }
 
-export type BossPattern = 'radial' | 'aimed' | 'spiral' | 'charge' | 'rain';
+/**
+ * Attaques des boss. Les attaques "télégraphiées" affichent un avertissement avant de frapper :
+ * laser (ligne rouge → rayon), zone (cercle qui se remplit → éclair), drop (ombre → objet qui tombe),
+ * shockwave (onde au sol avec trous), wall (pare-feu avec un trou signalé en vert), charge (flèche au sol → ruée).
+ */
+export type BossPattern = 'radial' | 'aimed' | 'spiral' | 'charge' | 'rain' | 'laser' | 'zone' | 'drop' | 'shockwave' | 'wall';

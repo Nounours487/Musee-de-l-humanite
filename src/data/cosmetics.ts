@@ -1,7 +1,8 @@
 /** Cosmétiques du vestiaire (armoire du Hub). */
-import { HATS } from './hats';
+import { ACCESSORIES, HATS, SHOP_HATS } from './hats';
+import { SKINS } from './skins';
 
-export type CosmeticSlot = 'hoodie' | 'aura' | 'hat';
+export type CosmeticSlot = 'skin' | 'hoodie' | 'aura' | 'hat' | 'accessory';
 
 export interface Cosmetic {
   id: string;
@@ -25,9 +26,19 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'aura-bleue', slot: 'aura', name: 'Aura bleue', color: '#4ab8ff', unlock: { type: 'free' } },
   { id: 'aura-doree', slot: 'aura', name: 'Aura dorée', color: '#ffd24a', unlock: { type: 'ptc', price: 80 } },
   { id: 'aura-numerique', slot: 'aura', name: 'Aura numérique', color: '#3dff8a', unlock: { type: 'boss', boss: 2 } },
+  { id: 'aura-rose', slot: 'aura', name: 'Aura rose bonbon', color: '#ff6ad8', unlock: { type: 'ptc', price: 35 } },
+  { id: 'aura-flamme', slot: 'aura', name: 'Aura de flammes', color: '#ff6a1a', unlock: { type: 'ptc', price: 60 } },
+  { id: 'aura-arcenciel', slot: 'aura', name: 'Aura arc-en-ciel', color: 'rainbow', unlock: { type: 'ptc', price: 150 } },
+  // Skins : changent tout le corps (voir skins.ts)
+  ...SKINS.map((k, i): Cosmetic => ({ id: k.id, slot: 'skin', name: k.name, color: k.swatch,
+    unlock: i === 0 ? { type: 'free' } : { type: 'ptc', price: [0, 40, 50, 70, 60, 80, 90, 100, 120][i] ?? 80 } })),
+  { id: 'acc-aucun', slot: 'accessory', name: 'Aucun accessoire', color: 'none', unlock: { type: 'free' } },
+  ...ACCESSORIES.map((a): Cosmetic => ({ id: a.id, slot: 'accessory', name: a.name, color: 'hat', unlock: { type: 'ptc', price: a.price } })),
   { id: 'hat-aucun', slot: 'hat', name: 'Pas de chapeau', color: 'none', unlock: { type: 'free' } },
   // 10 chapeaux secrets, débloqués en les trouvant dans le musée (voir hats.ts / world/hats.ts)
   ...HATS.map((h): Cosmetic => ({ id: h.id, slot: 'hat', name: h.name, color: 'hat', unlock: { type: 'secret' } })),
+  // chapeaux en vente
+  ...SHOP_HATS.map((h): Cosmetic => ({ id: h.id, slot: 'hat', name: h.name, color: 'hat', unlock: { type: 'ptc', price: h.price } })),
 ];
 
 export const getCosmetic = (id: string) => COSMETICS.find((c) => c.id === id);

@@ -1,4 +1,4 @@
-# 🏛️ 40 niveaux de l'humanité (2006–2046) (2006–2046)
+# 🏛️ 40 niveaux de l'humanité (2006–2046)
 
 Jeu web en **3D isométrique** (Three.js) réalisé pour la **Nuit de l'Info 2026**.
 Vos souvenirs du futur s'effacent : traversez les 41 salles du musée (une par année), inspectez les 205 réussites de l'Humanité, relevez les épreuves des portes et battez les gardiens.
@@ -56,12 +56,17 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 | 36–41 | 2041–2046 | **Deckbuilder** contre « La Porte » : les réussites inspectées deviennent des cartes |
 
 ### Les gardiens
-| Après la salle | Boss | Arène |
-|---|---|---|
-| 10 | Edward Snowden (30 PV) | serveurs, écrans de surveillance |
-| 20 | Donald Trump (40 PV) | estrade dorée, tapis rouge, médias |
-| 30 | Le Hacker (50 PV) | terminaux, néons |
-| 41 | Le Robot Chevalier (65 PV, bouclier directionnel à contourner ou briser) | armurerie futuriste |
+| Après la salle | Boss | Projectiles | Attaques spéciales (toujours annoncées) |
+|---|---|---|---|
+| 10 | Edward Snowden (30 PV) | dossiers classifiés | zones de surveillance, laser |
+| 20 | Donald Trump (40 PV) | pièces d'or | pluie d'or (ombres au sol), charge, onde de choc |
+| 30 | Le Hacker (50 PV) | glyphes 0/1 | pare-feu avec trou vert, lasers, tourbillon, zones |
+| 41 | Le Robot Chevalier (65 PV, bouclier directionnel) | éclats violets | charge, onde de choc, lasers, pare-feu, tourbillon, pluie |
+
+Chaque attaque spéciale affiche d'abord un avertissement (ligne ou cercle rouge, ombre, flèche au sol, trou signalé en vert) avant de frapper. Code : `src/boss/hazards.ts`, et les listes `patterns` dans `src/data/bosses.ts`.
+
+### Vestiaire
+Onglets **Skins** (9, changent tout le corps : Rétro 8-bit, Zombie, Glace, Fantôme, Ombre, Robot métal, Néon, Statue dorée), **Sweats**, **Chapeaux** (10 secrets + 4 en vente), **Accessoires** (lunettes, moustache, monocle, visière) et **Auras** (dont l'arc-en-ciel), avec un aperçu du personnage en direct (survoler = essayer). Données : `src/data/skins.ts`, `src/data/hats.ts`, `src/data/cosmetics.ts`.
 
 ## Architecture
 

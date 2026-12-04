@@ -1,4 +1,5 @@
 import { audio } from '../core/audio';
+import { loseFx, winFx } from './fx';
 import { h } from '../ui/dom';
 import type { CasinoGame } from './types';
 
@@ -44,8 +45,8 @@ export const dice: CasinoGame = {
           clearInterval(iv);
           d1.textContent = FACES[a - 1]; d2.textContent = FACES[b - 1]; d1.style.transform = d2.style.transform = '';
           rolling = false;
-          if (choice.wins(a, b)) { const w = bet * choice.pays; store.data.ptc += w; store.save(); audio.sfx('coin'); fb.textContent = `${a} + ${b} = ${a + b} : gagné, +${w} PTC !`; fb.className = 'feedback good'; }
-          else { audio.sfx('fail'); fb.textContent = `${a} + ${b} = ${a + b} : perdu…`; fb.className = 'feedback bad'; }
+          if (choice.wins(a, b)) { const w = bet * choice.pays; store.data.ptc += w; store.save(); audio.sfx('coin'); winFx(w, choice.pays >= 5); fb.textContent = `${a} + ${b} = ${a + b} : gagné, +${w} PTC !`; fb.className = 'feedback good'; }
+          else { audio.sfx('fail'); loseFx(bet); fb.textContent = `${a} + ${b} = ${a + b} : perdu…`; fb.className = 'feedback bad'; }
           refresh();
         }
       }, 70);
