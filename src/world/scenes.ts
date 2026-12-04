@@ -35,7 +35,7 @@ const SPAWN_BACK = V(BACK_DOOR_X, -HALF + 1.7);
 
 /* ------------------------------------------------------------------ HUB */
 export function buildHub(game: GameApi): SceneHandle {
-  const shell = buildShell({ backDoor: true, smallDoor: true });
+  const shell = buildShell({ backDoor: true, smallDoor: true, sconces: { left: [-4.0, 1.3, 5.0], back: [-4.0, -0.8, 5.0] } });
   const g = shell.group;
   const colliders = shell.colliders;
   for (const [x, z, ax] of [[-0.3, -2.6, true], [-2.6, 0.2, true], [3.2, 0.6, true], [0.8, 3.4, true]] as const) {
@@ -178,7 +178,7 @@ export function buildMuseumRoom(game: GameApi, index: number, from: 'front' | 'b
   const mech = MECHANICS[mechanicFor(index)];
   const ctx = mechanicContext(game, index);
   const special2013 = room.year === 2013;
-  const shell = buildShell({ backDoor: true, frontDoor: true, ...(special2013 ? { leftColor: WALLS_2013[0], rightColor: WALLS_2013[1] } : {}) });
+  const shell = buildShell({ backDoor: true, frontDoor: true, ...(special2013 ? { leftColor: WALLS_2013[0], rightColor: WALLS_2013[1] } : { sconces: { left: [-4.6, -0.7, 3.4], back: [-3.0, 5.0] } }) });
   const g = shell.group;
   const colliders = shell.colliders;
   const ROOM_BENCHES = [[-0.2, -2.1, true], [3.0, 0.2, true], [0.6, 3.3, true]] as const;
@@ -498,7 +498,7 @@ export function buildCasino(game: GameApi, boss: number): SceneHandle {
 
 /* ------------------------------------------------------------- SHOP */
 export function buildShop(game: GameApi, boss: number): SceneHandle {
-  const shell = buildShell({ backDoor: true, frontDoor: true, leftColor: '#24485a', rightColor: '#6a4418' });
+  const shell = buildShell({ backDoor: true, frontDoor: true, leftColor: '#24485a', rightColor: '#6a4418', sconces: { left: [1.4, 5.0], back: [-4.6, 5.0] } });
   const g = shell.group;
   const colliders = shell.colliders;
   const c = counter(-1.4, -3.4, 'BOUTIQUE');

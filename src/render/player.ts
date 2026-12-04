@@ -357,6 +357,8 @@ export class PlayerSprite {
     this.mode = moving ? 'walk' : 'idle';
     if (moving) this.animT += dt;
     // personnages sans animation de marche dédiée : dandinement / balancement
+    // léger balancement du corps à chaque pas (personnages de l'atlas)
+    if (this.char.kind !== 'sprite') this.bill.rotation.z = moving ? Math.sin(this.animT * 12) * 0.025 : 0;
     if (this.char.kind === 'sprite') this.bill.rotation.z = moving ? Math.sin(this.animT * (this.char.sprite?.waddle ? 14 : 9)) * (this.char.sprite?.waddle ? 0.12 : 0.05) : 0;
     const step = Math.floor(this.animT * 8);
     const bob = moving ? Math.abs(Math.sin(this.animT * 12)) * 0.07 : 0;
@@ -369,8 +371,9 @@ export class PlayerSprite {
       case 3: this.setFrame(moving ? `back_side_${step % 4}` : 'back_side_0', true, bob); break;
       case 0: this.setFrame(moving ? `side_f_${step % 2}` : 'side_f_0', false, bob); break;
       case 4: case -4: this.setFrame(moving ? `side_f_${step % 2}` : 'side_f_0', true, bob); break;
-      case -1: this.setFrame('front_2', true, bob); break;
-      case -3: this.setFrame('front_2', false, bob); break;
+      // diagonales vers le bas : alternance de deux frames (avant : une seule frame fixe → le personnage "glissait")
+      case -1: this.setFrame(moving ? (step % 2 ? 'front_2' : 'front_1') : 'front_2', true, bob); break;
+      case -3: this.setFrame(moving ? (step % 2 ? 'front_2' : 'front_1') : 'front_2', false, bob); break;
       default: this.setFrame(moving ? `front_${step % 2}` : 'front_0', false, bob); break; // bas
     }
   }

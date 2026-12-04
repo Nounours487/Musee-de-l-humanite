@@ -64,8 +64,8 @@ export function buildArenaDecor(g: THREE.Group, theme: ArenaTheme): (t: number) 
   };
 
   if (theme === 'surveillance') {
-    // Sol "salle d'archives / serveurs" : dalles techniques gris-bleu, grilles d'aération,
-    // goulottes de câbles lumineuses, et une bordure de parquet du musée qui fait la transition avec les plinthes.
+    // Sol "hacker vert" : dallage sombre, grille matricielle verte, glyphes de code et pluie de code animée,
+    // goulottes de câbles lumineuses et lueurs vertes discrètes.
     g.add(surveillanceFloor());
     ticks.push(surveillanceFloorTick);
     // baies de serveurs le long du mur du fond, avec LED clignotantes
@@ -148,6 +148,8 @@ export function buildArenaDecor(g: THREE.Group, theme: ArenaTheme): (t: number) 
 let floorTick: (t: number) => void = () => {};
 const surveillanceFloorTick = (t: number) => floorTick(t);
 
+
+/** Sol "hacker vert" : dalles quasi noires, joints verts lumineux, glyphes de code, pluie de code animée. */
 function surveillanceFloor(): THREE.Group {
   const grp = new THREE.Group();
   const S = HALF * 2;
@@ -156,93 +158,167 @@ function surveillanceFloor(): THREE.Group {
   c.width = c.height = S * PX;
   const x = c.getContext('2d')!;
   const p = (col: string, a: number, b: number, w: number, h: number) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
-  // bordure de parquet (0,5 m) : même bois que le musée, lames dans le sens du mur
+  let seed = 1337;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // fond : noir verdâtre
+  p('#050c08', 0, 0, c.width, c.height);
+  // bordure sombre (0,5 m) avec un liseré vert, transition propre avec les plinthes
   const B = PX / 2;
-  p('#9a5a2c', 0, 0, c.width, c.height);
-  for (let i = 0; i < c.width; i += 4) p(i % 8 ? '#a8673a' : '#8a4f26', 0, i, c.width, 1);
-  for (let k = 0; k < 60; k++) p('#7a4420', Math.random() * c.width, Math.random() * c.height, 10 + Math.random() * 20, 1);
-  // liseré laiton entre parquet et dalles
-  p('#c9a24a', B - 2, B - 2, c.width - 2 * B + 4, c.height - 2 * B + 4);
-  // dalles techniques 1 m × 1 m (61 cm dans la vraie vie, mais lisibles ici)
-  const T = PX;
+  p('#0a1510', 0, 0, c.width, c.height);
+  p('#1d6b44', B - 2, B - 2, c.width - 2 * B + 4, c.height - 2 * B + 4);
+  p('#050c08', B, B, c.width - 2 * B, c.height - 2 * B);
+  // dalles 1 m × 1 m
+  const inner = c.width - 2 * B;
+  const w = inner / S;
   for (let ty = 0; ty < S; ty++) for (let tx = 0; tx < S; tx++) {
-    const a = B + tx * (c.width - 2 * B) / S, b = B + ty * (c.height - 2 * B) / S;
-    const w = (c.width - 2 * B) / S;
-    const vent = (tx * 7 + ty * 3) % 5 === 0;
-    p('#2b3742', a, b, w, w);
-    p('#3a4854', a, b, w, 2); p('#3a4854', a, b, 2, w); // biseau éclairé
-    p('#1b232b', a, b + w - 2, w, 2); p('#1b232b', a + w - 2, b, 2, w); // biseau ombré
-    if (vent) {
-      p('#222c35', a + 5, b + 5, w - 10, w - 10);
-      for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) p('#10161b', a + 8 + i * ((w - 16) / 4.5), b + 8 + j * ((w - 16) / 4.5), 2, 2);
-    } else if ((tx + ty * 5) % 7 === 0) {
-      // étiquette d'inventaire sur la dalle
-      p('#d8c890', a + w - 11, b + 5, 7, 4);
+    const a = B + tx * w, b = B + ty * w;
+    const shade = (tx + ty) % 2 ? '#08130d' : '#0a1610';
+    p(shade, a + 1, b + 1, w - 2, w - 2);
+    p('#10241a', a + 1, b + 1, w - 2, 1); p('#10241a', a + 1, b + 1, 1, w - 2); // biseau clair
+    p('#030805', a + 1, b + w - 2, w - 2, 1); p('#030805', a + w - 2, b + 1, 1, w - 2); // biseau sombre
+    // sous-grille matricielle très discrète (4 × 4)
+    for (let k = 1; k < 4; k++) {
+      p('rgba(40,160,95,0.13)', a + (k * w) / 4, b + 2, 1, w - 4);
+      p('rgba(40,160,95,0.13)', a + 2, b + (k * w) / 4, w - 4, 1);
     }
-    void T;
+    // glyphes de code (colonnes de petits caractères en pixels)
+    const kind = (tx * 7 + ty * 3) % 5;
+    if (kind === 0 || kind === 3) {
+      const cols = 3 + Math.floor(rnd() * 3);
+      for (let ci = 0; ci < cols; ci++) {
+        const gx = a + 5 + Math.floor(rnd() * (w - 10));
+        const len = 2 + Math.floor(rnd() * 5);
+        const gy0 = b + 4 + Math.floor(rnd() * (w - 4 - len * 4));
+        for (let gi = 0; gi < len; gi++) {
+          const bright = gi === len - 1;
+          const col = bright ? '#8dffbf' : `rgba(60,220,130,${0.25 + 0.4 * (gi / len)})`;
+          // glyphe 3×3 : quelques pixels pris au hasard
+          for (let q = 0; q < 9; q++) if (rnd() < 0.55) p(col, gx + (q % 3), gy0 + gi * 4 + Math.floor(q / 3), 1, 1);
+        }
+      }
+    } else if (kind === 1) {
+      // petit circuit imprimé : piste + pastille
+      const y0 = b + 6 + Math.floor(rnd() * (w - 12));
+      p('rgba(45,190,110,0.35)', a + 3, y0, w - 10, 1);
+      p('rgba(45,190,110,0.35)', a + w - 8, y0, 1, Math.min(8, b + w - 3 - y0));
+      p('#3dff9a', a + w - 9, y0 - 1, 3, 3);
+    }
   }
+  // joints de la grille : lignes vertes lumineuses (par-dessus les dalles)
+  for (let k = 0; k <= S; k++) {
+    const v = B + k * w;
+    p('#14593a', v - 1, B, 2, inner);
+    p('#14593a', B, v - 1, inner, 2);
+    p('#2fd884', v, B, 1, inner);
+    p('#2fd884', B, v, inner, 1);
+  }
+  // nœuds aux intersections
+  for (let i = 0; i <= S; i++) for (let j = 0; j <= S; j++) if ((i + j) % 3 === 0) p('#9dffc8', B + i * w - 1, B + j * w - 1, 3, 3);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ map: tex }));
+  // MeshBasic : le sol garde sa luminosité propre (lisible malgré l'éclairage froid), les joints semblent lumineux
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshBasicMaterial({ map: tex, color: '#d8e8dc' }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.004;
   grp.add(floor);
+
+  // pluie de code : texture additive qui défile lentement, très peu opaque
+  const rc = document.createElement('canvas');
+  rc.width = 128; rc.height = 256;
+  const r = rc.getContext('2d')!;
+  for (let col = 0; col < 16; col++) {
+    const len = 6 + Math.floor(rnd() * 14);
+    const y0 = Math.floor(rnd() * 256);
+    for (let gi = 0; gi < len; gi++) {
+      const alpha = gi === len - 1 ? 1 : 0.15 + 0.6 * (gi / len);
+      r.fillStyle = gi === len - 1 ? `rgba(200,255,220,${alpha})` : `rgba(60,255,140,${alpha})`;
+      const gy = (y0 + gi * 6) % 256;
+      for (let q = 0; q < 12; q++) if (rnd() < 0.5) r.fillRect(col * 8 + 2 + (q % 3), gy + Math.floor(q / 3), 1, 1);
+    }
+  }
+  const rainTex = new THREE.CanvasTexture(rc);
+  rainTex.colorSpace = THREE.SRGBColorSpace;
+  rainTex.magFilter = THREE.NearestFilter;
+  rainTex.minFilter = THREE.NearestFilter;
+  rainTex.wrapS = rainTex.wrapT = THREE.RepeatWrapping;
+  rainTex.repeat.set(3, 1.5);
+  const rainMat = new THREE.MeshBasicMaterial({ map: rainTex, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending });
+  const rain = new THREE.Mesh(new THREE.PlaneGeometry(S - 1, S - 1), rainMat);
+  rain.rotation.x = -Math.PI / 2;
+  rain.position.y = 0.006;
+  grp.add(rain);
+
   // goulottes de câbles lumineuses qui mènent aux baies de serveurs (impulsions de données)
-  const pulseMat = new THREE.MeshBasicMaterial({ color: '#3dff9a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+  const pulseMat = new THREE.MeshBasicMaterial({ color: '#3dff9a', transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
   const lines: [number, number, number, number][] = [[-4.6, -5.2, -4.6, 1.5], [-0.7, -5.2, -0.7, 0.5], [-4.6, 1.5, 3.5, 1.5]];
   const pulses: { m: THREE.Mesh; a: THREE.Vector3; b: THREE.Vector3; o: number }[] = [];
   for (const [ax, az, bx, bz] of lines) {
     const len = Math.hypot(bx - ax, bz - az);
-    const ch = new THREE.Mesh(new THREE.PlaneGeometry(0.16, len), new THREE.MeshBasicMaterial({ color: '#0f2a22' }));
+    const ch = new THREE.Mesh(new THREE.PlaneGeometry(0.16, len), new THREE.MeshBasicMaterial({ color: '#03100a' }));
     ch.rotation.x = -Math.PI / 2;
     ch.rotation.z = Math.atan2(bx - ax, bz - az);
-    ch.position.set((ax + bx) / 2, 0.006, (az + bz) / 2);
+    ch.position.set((ax + bx) / 2, 0.008, (az + bz) / 2);
     grp.add(ch);
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.06, len), new THREE.MeshBasicMaterial({ color: '#1f8a5a' }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.05, len), new THREE.MeshBasicMaterial({ color: '#25b46c' }));
     glow.rotation.copy(ch.rotation);
-    glow.position.set(ch.position.x, 0.007, ch.position.z);
+    glow.position.set(ch.position.x, 0.009, ch.position.z);
     grp.add(glow);
     for (let k = 0; k < 2; k++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.5), pulseMat);
       m.rotation.copy(ch.rotation);
-      m.position.y = 0.009;
+      m.position.y = 0.011;
       grp.add(m);
-      pulses.push({ m, a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), o: k * 0.5 + Math.random() * 0.3 });
+      pulses.push({ m, a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), o: k * 0.5 + rnd() * 0.3 });
     }
   }
-  // tapis d'archives au centre (bordure laiton) : rappel des tapis des salles du musée
+
+  // tapis "ARCHIVES" façon terminal : fond noir, cadre et texte verts
   const rugC = document.createElement('canvas');
   rugC.width = 96; rugC.height = 64;
-  const r = rugC.getContext('2d')!;
-  r.fillStyle = '#1e3440'; r.fillRect(0, 0, 96, 64);
-  r.strokeStyle = '#c9a24a'; r.lineWidth = 3; r.strokeRect(4, 4, 88, 56);
-  r.strokeStyle = '#3d7a8a'; r.lineWidth = 1; r.strokeRect(10, 10, 76, 44);
-  r.fillStyle = '#c9a24a'; r.font = '600 12px Fredoka, sans-serif'; r.textAlign = 'center'; r.fillText('ARCHIVES', 48, 36);
+  const rr = rugC.getContext('2d')!;
+  rr.fillStyle = '#030a06'; rr.fillRect(0, 0, 96, 64);
+  rr.strokeStyle = '#2fd884'; rr.lineWidth = 2; rr.strokeRect(4, 4, 88, 56);
+  rr.strokeStyle = '#145c3a'; rr.lineWidth = 1; rr.strokeRect(9, 9, 78, 46);
+  rr.fillStyle = '#5dffa8'; rr.font = '600 12px Fredoka, sans-serif'; rr.textAlign = 'center'; rr.fillText('> ARCHIVES_', 48, 36);
   const rugT = new THREE.CanvasTexture(rugC);
   rugT.colorSpace = THREE.SRGBColorSpace;
   rugT.magFilter = THREE.NearestFilter;
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.4), new THREE.MeshLambertMaterial({ map: rugT }));
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.4), new THREE.MeshBasicMaterial({ map: rugT }));
   rug.rotation.x = -Math.PI / 2;
   rug.rotation.z = Math.PI / 4; // texte aligné avec l'écran
-  rug.position.set(0.6, 0.01, 2.4);
+  rug.position.set(0.6, 0.012, 2.4);
   grp.add(rug);
-  // flaques de lumière froide (néons au plafond)
-  const cold = new THREE.MeshBasicMaterial({ color: '#7ad7ff', transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (const [px, pz] of [[-2.5, -2], [2, -2.5], [0, 1.8]] as const) {
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), cold);
+
+  // lueurs vertes discrètes au sol (sous les baies et au centre)
+  const glowC = document.createElement('canvas');
+  glowC.width = glowC.height = 64;
+  const gx = glowC.getContext('2d')!;
+  const gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64);
+  const glowTex = new THREE.CanvasTexture(glowC);
+  const glows: THREE.MeshBasicMaterial[] = [];
+  for (const [px, pz, rad] of [[-2.7, -4.6, 2.2], [-4.6, -1.5, 1.8], [0.4, 0.4, 3.2], [3.2, -2.6, 1.6]] as const) {
+    const gm = new THREE.MeshBasicMaterial({ map: glowTex, color: '#2dff8a', transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending });
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(rad * 2, rad * 2), gm);
     pool.rotation.x = -Math.PI / 2;
-    pool.position.set(px, 0.011, pz);
+    pool.position.set(px, 0.013, pz);
     grp.add(pool);
+    glows.push(gm);
   }
+
   floorTick = (t) => {
     for (const pu of pulses) {
       const k = (t * 0.35 + pu.o) % 1;
       pu.m.position.x = pu.a.x + (pu.b.x - pu.a.x) * k;
       pu.m.position.z = pu.a.z + (pu.b.z - pu.a.z) * k;
     }
-    cold.opacity = 0.06 + 0.012 * Math.sin(t * 9) * (Math.sin(t * 0.7) > 0.95 ? 1 : 0);
+    // la pluie "tombe" vers l'avant de l'écran (direction +z du monde)
+    rainTex.offset.y = (t * 0.06) % 1;
+    rainMat.opacity = 0.28 + 0.05 * Math.sin(t * 1.3);
+    glows.forEach((gm, i) => (gm.opacity = 0.1 + 0.035 * Math.sin(t * 0.9 + i * 1.7)));
   };
   return grp;
 }

@@ -3,7 +3,7 @@ import {
   doorTexture, floorTexture, labelTexture, rugTexture, toTexture, wainscotTexture, wallTexture,
 } from './textures';
 import { BILLBOARD_Y } from './engine';
-import { glassSheen, roomAtmosphere, softShadow } from './polish';
+import { glassSheen, roomAtmosphere, softShadow, wallSconces, type SconceLayout } from './polish';
 
 /** Dimensions communes à toutes les salles (Hub, musée, arène, casino, shop). */
 export const HALF = 6;
@@ -160,6 +160,8 @@ export interface ShellOptions {
   smallDoor?: boolean;
   leftColor?: string;
   rightColor?: string;
+  /** Appliques murales (jamais dans les arènes de boss ni chez Snowden). */
+  sconces?: SconceLayout;
 }
 
 export interface Shell {
@@ -251,6 +253,7 @@ export function buildShell(opts: ShellOptions): Shell {
   g.add(sun);
   // finitions : occlusion au pied des murs, flaque de lumière, poussière
   const atmos = roomAtmosphere(g, { half: HALF, wallH: WALL_H });
+  const sconces = opts.sconces ? wallSconces(g, HALF, opts.sconces) : null;
 
   return {
     group: g,
@@ -260,6 +263,7 @@ export function buildShell(opts: ShellOptions): Shell {
     smallDoor: small,
     update(t: number) {
       atmos(t);
+      sconces?.(t);
       for (const d of [backDoor, frontDoor]) {
         const b = d?.group.userData.barrier as THREE.Mesh | undefined;
         if (b?.visible) (b.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.2 * Math.sin(t * 3);

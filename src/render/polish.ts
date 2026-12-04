@@ -159,3 +159,69 @@ export function glassSheen(w: number, h: number): { mesh: THREE.Mesh; update: (t
     },
   };
 }
+
+export interface SconceLayout { left: number[]; back: number[] }
+
+/**
+ * Petites appliques murales (laiton + abat-jour chaud) : halo additif sur le mur et léger scintillement.
+ * Aucune vraie lumière ajoutée (performances) : tout est en matériaux émissifs / additifs.
+ * left : positions z sur le mur gauche (x = -half) ; back : positions x sur le mur du fond (z = -half).
+ */
+export function wallSconces(g: THREE.Group, half: number, layout: SconceLayout, y = 2.75): (t: number) => void {
+  const brass = new THREE.MeshLambertMaterial({ color: '#b8893a' });
+  const brassDark = new THREE.MeshLambertMaterial({ color: '#7a5420' });
+  const shadeMats: THREE.MeshBasicMaterial[] = [];
+  const haloMats: THREE.MeshBasicMaterial[] = [];
+  const make = (onLeft: boolean, pos: number) => {
+    const s = new THREE.Group();
+    // platine murale
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.3, 0.04), brassDark);
+    plate.position.z = 0.02;
+    s.add(plate);
+    // bras
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.24), brass);
+    arm.position.set(0, -0.02, 0.14);
+    s.add(arm);
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.04), brass);
+    stem.position.set(0, 0.04, 0.25);
+    s.add(stem);
+    // abat-jour lumineux (tronc de cône) + ampoule
+    const shadeMat = new THREE.MeshBasicMaterial({ color: '#ffd28a' });
+    shadeMats.push(shadeMat);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.16, 10, 1, true), shadeMat);
+    shade.position.set(0, 0.17, 0.25);
+    s.add(shade);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 4, 12), brass);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(0, 0.09, 0.25);
+    s.add(rim);
+    // halo sur le mur (lumière qui lèche le mur vers le haut et le bas)
+    const haloMat = new THREE.MeshBasicMaterial({ map: radialGlow(), color: '#ffc874', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+    haloMats.push(haloMat);
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.6), haloMat);
+    halo.position.set(0, 0.12, 0.012);
+    s.add(halo);
+    // petit halo autour de l'abat-jour
+    const bulb = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), haloMat);
+    bulb.position.set(0, 0.17, 0.27);
+    s.add(bulb);
+    s.scale.setScalar(1.4);
+    if (onLeft) {
+      s.rotation.y = Math.PI / 2;
+      s.position.set(-half + 0.01, y, pos);
+    } else {
+      s.position.set(pos, y, -half + 0.01);
+    }
+    g.add(s);
+  };
+  for (const z of layout.left) make(true, z);
+  for (const x of layout.back) make(false, x);
+  return (t) => {
+    shadeMats.forEach((m, i) => {
+      // scintillement très doux, chaque lampe à son rythme
+      const f = 0.93 + 0.05 * Math.sin(t * 2.3 + i * 1.9) + 0.02 * Math.sin(t * 11.7 + i * 4.1);
+      m.color.setRGB(1 * f, 0.82 * f, 0.54 * f);
+    });
+    haloMats.forEach((m, i) => (m.opacity = 0.36 + 0.05 * Math.sin(t * 2.3 + i * 1.9)));
+  };
+}

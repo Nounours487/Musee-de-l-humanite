@@ -134,7 +134,7 @@ export class Game implements GameApi {
     const pts = [e.from, ...e.path];
     const seg = pts.slice(1).map((p, i) => p.distanceTo(pts[i]));
     const total = seg.reduce((a, b) => a + b, 0);
-    const WALK0 = 1.05, WALK = 2.3, END = WALK0 + WALK + 0.55;
+    const WALK0 = 0.85, WALK = 2.7, END = WALK0 + WALK + 0.5;
     const bars = document.getElementById('cinebars');
     bars?.classList.add('on');
     this.ui.hidePrompt();
