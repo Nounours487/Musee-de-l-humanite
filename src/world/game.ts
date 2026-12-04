@@ -15,6 +15,8 @@ import { UI } from '../ui/ui';
 import { buildCasino, buildHub, buildMuseumRoom, buildShop } from './scenes';
 import type { GameApi, Interactable, SceneHandle } from './types';
 import { konamiFx, listenKonami } from './konami';
+import { checkSuccesses, successCount, successesPanel, unlockSuccess } from './successes';
+import { buildThanksRoom } from './thanksRoom';
 
 const SPEED = 4.2;
 const RADIUS = 0.32;
@@ -46,7 +48,9 @@ export class Game implements GameApi {
     window.addEventListener('click', kick);
     this.engine.renderer.setAnimationLoop(() => this.frame());
     listenKonami(() => this.secretCode());
-    await titleScreen(this.store.hasProgress());
+    this.store.onChange(() => checkSuccesses(this.store));
+    checkSuccesses(this.store);
+    await titleScreen(this.store.hasProgress(), successCount(this.store));
     // Arrivée : courte cinématique par la petite porte du Hall (passable), puis accueil du pingouin (onEnter du Hall).
     this.pendingEntrance = true;
     await this.goTo({ kind: 'hub' }, undefined, false);
@@ -54,22 +58,17 @@ export class Game implements GameApi {
 
   /** Easter egg zszsqdqdba : pluie de pièces 8-bit, bonus et aura secrète la 1re fois, mode rétro à bascule. */
   private secretCode(): void {
-    const KONAMI_FLAG = -3;
-    const d = this.store.data;
     konamiFx();
     audio.sfx('success');
     setTimeout(() => audio.sfx('coin'), 350);
     const retro = document.body.classList.toggle('retro');
-    if (!d.introsSeen.includes(KONAMI_FLAG)) {
-      d.introsSeen.push(KONAMI_FLAG);
-      d.ptc += 100;
-      if (!d.owned.includes('aura-konami')) d.owned.push('aura-konami');
-      d.equipped.aura = 'aura-konami';
+    // 1re fois : succès « Rétro-gamer » (+100 PTC et Aura 8-bit, portée tout de suite)
+    if (unlockSuccess(this.store, 'konami')) {
+      this.store.data.equipped.aura = 'aura-konami';
       this.store.save();
       this.applyCosmetics();
       this.ui.toast('🐧 Kernel : « Haut, bas, haut, bas… Tu connais les classiques ! »', 'good');
-      setTimeout(() => this.ui.toast('🎁 +100 PTC et Aura 8-bit débloquée (vestiaire)', 'good'), 700);
-      setTimeout(() => this.ui.toast('📺 Mode rétro activé · retapez le code pour l’enlever', 'info'), 1400);
+      setTimeout(() => this.ui.toast('📺 Mode rétro activé · retapez le code pour l’enlever', 'info'), 900);
     } else {
       this.ui.toast(retro ? '📺 Mode rétro activé · retapez le code pour l’enlever' : '📺 Mode rétro désactivé', 'info');
     }
@@ -93,7 +92,7 @@ export class Game implements GameApi {
       case 'boss': return buildBossFight(this, loc.boss);
       case 'casino': return buildCasino(this, loc.boss);
       case 'shop': return buildShop(this, loc.boss);
-      case 'end': return buildHub(this);
+      case 'end': return buildThanksRoom(this);
       case 'secret': return buildSecretRoom(this);
     }
   }
@@ -122,16 +121,24 @@ export class Game implements GameApi {
     if (loc.kind === 'end') await this.ending();
   }
 
+  /** Fin de partie : succès de fin de run, remise à zéro de la progression, puis la salle des remerciements prend le relais. */
   private async ending(): Promise<void> {
-    this.store.data.completed = true;
-    this.store.data.clearedRooms = [];
-    this.store.data.cards = [];
-    this.store.data.checkpointRoom = 1;
-    this.store.data.resume = { kind: 'room', index: 1 };
+    const d = this.store.data;
+    const noShop = !d.run.shop, noCasino = !d.run.casino;
+    d.completed = true;
+    d.clearedRooms = [];
+    d.cards = [];
+    d.checkpointRoom = 1;
+    d.resume = { kind: 'room', index: 1 };
+    d.run = { shop: false, casino: false }; // nouvelle partie : nouveau suivi
     this.store.save();
+    unlockSuccess(this.store, 'fin');
+    if (noShop) unlockSuccess(this.store, 'sans-shop');
+    if (noCasino) unlockSuccess(this.store, 'sans-casino');
     await this.ui.alert('🏛️ Le musée est sauvé !',
       `<p>Vous avez traversé les 41 salles et vaincu les 4 gardiens. Les souvenirs de 2006–2046 sont préservés pour les générations futures.</p>
-       <p>Merci d'avoir visité le musée <b>« 40 niveaux de l'humanité »</b> !</p><p class="muted">Vos cosmétiques et vos PTC sont conservés.</p>`, 'Retour au Hall');
+       <p>Toute l'équipe du musée vous attend dans la <b>salle des remerciements</b>. Approchez-vous de chacun !</p>
+       <p class="muted">Succès : ${successCount(this.store)} · vos cosmétiques et vos PTC sont conservés.</p>`, 'Entrer dans la salle');
   }
 
   async failToCheckpoint(reason: string): Promise<void> {
@@ -288,6 +295,7 @@ export class Game implements GameApi {
     }
     if (this.input.wasPressed('KeyM')) this.ui.toast(audio.toggleMusic() ? '🎵 Musique activée' : '🔇 Musique coupée');
     if (this.input.wasPressed('Escape')) void this.menu();
+    if (this.input.wasPressed('KeyU') && !sc.combat) successesPanel(this.ui, this.store);
     if (this.input.wasPressed('KeyI') && !sc.combat) { this.busy = true; inventoryPanel(this.ui, this.store); this.busy = false; }
     for (const code of ['KeyT', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'KeyI']) if (this.input.wasPressed(code)) sc.onKey?.(code);
   }
@@ -298,11 +306,13 @@ export class Game implements GameApi {
     const free = this.store.data.freeMode;
     const v = await this.ui.choice('⏸️ Pause', `${CONTROLS_HTML}<p><b>Mode libre</b> : ${free ? '✅ activé' : '❌ désactivé'}<br><span class="muted">Activé, chaque porte vous laisse choisir : relever le défi ou passer directement à la salle suivante (sans récompense).</span></p>`, [
       { label: 'Réinitialiser la partie', value: 'reset' },
+      { label: `🏆 Succès (${successCount(this.store)})`, value: 'success' },
       { label: free ? 'Désactiver le mode libre' : 'Activer le mode libre', value: 'free' },
       ...(inRoom ? [{ label: 'Retour au Hall', value: 'hub' }] : []),
       { label: 'Reprendre', value: 'resume', primary: true },
     ], true, 'resume');
     if (v === 'hub') await this.goTo({ kind: 'hub' });
+    if (v === 'success') successesPanel(this.ui, this.store);
     if (v === 'free') {
       this.store.data.freeMode = !free;
       this.store.save();
@@ -313,6 +323,7 @@ export class Game implements GameApi {
         { label: 'Annuler', value: false }, { label: 'Tout effacer', value: true, primary: true }], true, false);
       if (ok) {
         this.store.reset();
+        document.body.classList.remove('retro');
         this.applyCosmetics();
         await this.goTo({ kind: 'hub' });
       }
@@ -321,29 +332,65 @@ export class Game implements GameApi {
   }
 }
 
-/** Écran titre : attend un clic ou Entrée. */
-function titleScreen(hasProgress: boolean): Promise<void> {
+/**
+ * Écran de connexion : façade du musée la nuit (murs vert et bordeaux, appliques, frise des 41 années qui défile,
+ * Kernel qui fait signe). On entre uniquement en cliquant sur le billet : un clic explicite (et il débloque le son).
+ */
+function titleScreen(hasProgress: boolean, successes: string): Promise<void> {
   return new Promise((resolve) => {
+    const base = import.meta.env.BASE_URL;
+    const years = Array.from({ length: 41 }, (_, i) => 2006 + i);
+    const frame = (y: number) => `<figure class="tf-frame"><img src="${base}${y === 2013 ? 'assets/room2013/portrait-1.jpg' : `assets/achievements/a-${y}-1.jpg`}" alt="" loading="lazy"><figcaption>${y}</figcaption></figure>`;
+    const strip = years.map(frame).join('');
     const el = document.createElement('div');
     el.id = 'title-screen';
-    el.innerHTML = `<div class="title-inner">
-      <div class="title-sub">Nuit de l'Info 2026 · Kernel Panic Systems</div>
-      <h1>40 niveaux<br><span>de l'humanité</span></h1>
-      <div class="title-years">2006 — 2046</div>
-      <p>Vos souvenirs du futur s'effacent. Traversez le musée, une salle par année, et sauvez les réussites de l'Humanité.</p>
-      <button class="btn primary big">${hasProgress ? 'Reprendre la visite' : 'Entrer dans le musée'}</button>
-      <div class="muted small">Entrée ou clic pour commencer · Z Q S D pour se déplacer</div>
-    </div>`;
+    el.innerHTML = `
+      <canvas class="title-dust"></canvas>
+      <div class="title-sconce l"></div><div class="title-sconce r"></div>
+      <div class="title-frieze"><div class="tf-track">${strip}${strip}</div></div>
+      <div class="title-inner">
+        <div class="title-plaque">
+          <div class="title-sub">Nuit de l'Info 2026 · Cyber PLeutre</div>
+          <h1>40 niveaux<br><span>de l'humanité</span></h1>
+          <div class="title-years">2006 — 2046</div>
+          <p>Vos souvenirs du futur s'effacent. Traversez le musée, une salle par année, et sauvez les réussites de l'Humanité.</p>
+          <button class="ticket" type="button">
+            <span class="ticket-stub">N° 2026</span>
+            <span class="ticket-main"><b>▶ Cliquer pour jouer</b><small>${hasProgress ? 'Reprendre la visite là où vous l’aviez laissée' : 'Entrée gratuite · 41 salles · 4 gardiens'}</small></span>
+          </button>
+          <div class="title-meta"><span>🏆 Succès ${successes}</span><span>🎧 Son conseillé</span><span>⌨️ ZQSD · E · Échap</span></div>
+        </div>
+      </div>
+      <div class="title-kernel"><div class="tk-bubble">Clique sur le billet pour entrer !</div><img src="${base}assets/pingouin.png" alt="Kernel"></div>`;
     document.body.append(el);
-    const go = () => {
-      window.removeEventListener('keydown', onKey);
-      audio.sfx('click');
-      el.classList.add('out');
-      setTimeout(() => { el.remove(); resolve(); }, 450);
+    // poussière dorée qui flotte dans la lumière
+    const cv = el.querySelector('canvas')!;
+    const ctx = cv.getContext('2d')!;
+    const resize = () => { cv.width = Math.ceil(window.innerWidth / 3); cv.height = Math.ceil(window.innerHeight / 3); };
+    resize();
+    window.addEventListener('resize', resize);
+    const motes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 0.6 + 0.4, p: Math.random() * 6 }));
+    let alive = true;
+    const loop = (now: number) => {
+      if (!alive) return;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (const m of motes) {
+        m.y -= 0.00025 * m.s;
+        if (m.y < -0.02) m.y = 1.02;
+        const x = (m.x + Math.sin(now / 2400 + m.p) * 0.01) * cv.width;
+        ctx.fillStyle = `rgba(255,214,140,${0.25 + 0.35 * (0.5 + 0.5 * Math.sin(now / 700 + m.p))})`;
+        ctx.fillRect(Math.round(x), Math.round(m.y * cv.height), m.s > 0.8 ? 2 : 1, m.s > 0.8 ? 2 : 1);
+      }
+      requestAnimationFrame(loop);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') go(); };
-    window.addEventListener('keydown', onKey);
-    el.querySelector('button')!.addEventListener('click', go);
+    requestAnimationFrame(loop);
+    const btn = el.querySelector<HTMLButtonElement>('.ticket')!;
+    btn.addEventListener('click', () => {
+      audio.sfx('door');
+      btn.classList.add('torn');
+      el.classList.add('out');
+      setTimeout(() => { alive = false; window.removeEventListener('resize', resize); el.remove(); resolve(); }, 650);
+    }, { once: true });
   });
 }
 

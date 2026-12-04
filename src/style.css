@@ -393,3 +393,106 @@ body.retro::after {
   box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.55);
 }
 body.retro #game { filter: saturate(1.3) contrast(1.06); }
+
+/* ---------- Écran de connexion : façade du musée la nuit ---------- */
+#title-screen {
+  overflow: hidden; transition: opacity 0.6s, transform 0.6s;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 190, 110, 0.22) 0%, transparent 55%),
+    linear-gradient(180deg, transparent 0 66%, #3a1f10 66% 67%, #6a3a1c 67% 100%),
+    linear-gradient(90deg, #1f4226 0 50%, #561420 50% 100%);
+}
+#title-screen::before { /* lambris */
+  content: ''; position: absolute; left: 0; right: 0; top: 67%; bottom: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 118px, rgba(0, 0, 0, 0.28) 118px 122px), linear-gradient(180deg, #8a4f26, #5a3018);
+  box-shadow: inset 0 6px 0 #b8743e;
+}
+#title-screen::after { /* vignette */
+  content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.7) 100%);
+}
+#title-screen.out { opacity: 0; transform: scale(1.06); }
+.title-dust { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; z-index: 1; }
+.title-sconce { position: absolute; top: 22%; width: 26px; height: 34px; z-index: 1; border-radius: 4px 4px 12px 12px;
+  background: linear-gradient(#ffe7b0, #ffc874); box-shadow: 0 0 30px 14px rgba(255, 200, 116, 0.35), 0 0 90px 50px rgba(255, 190, 100, 0.12); }
+.title-sconce::after { content: ''; position: absolute; left: 9px; top: 34px; width: 8px; height: 22px; background: #b8893a; border-radius: 2px; }
+.title-sconce.l { left: 12%; } .title-sconce.r { right: 12%; }
+.title-sconce { animation: sconceFlicker 3.2s ease-in-out infinite; }
+.title-sconce.r { animation-delay: -1.4s; }
+@keyframes sconceFlicker { 0%, 100% { opacity: 1; } 45% { opacity: 0.9; } 50% { opacity: 0.97; } 70% { opacity: 0.88; } }
+.title-frieze { position: absolute; left: 0; right: 0; bottom: 4%; height: 112px; overflow: hidden; z-index: 1; opacity: 0.85;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.tf-track { display: flex; gap: 18px; width: max-content; animation: friezeScroll 120s linear infinite; }
+@keyframes friezeScroll { to { transform: translateX(-50%); } }
+.tf-frame { margin: 0; width: 104px; padding: 5px 5px 0; background: linear-gradient(135deg, #e8c36a, #9a6a1c); border-radius: 3px; box-shadow: 0 4px 0 #0008; }
+.tf-frame img { display: block; width: 94px; height: 66px; object-fit: cover; filter: sepia(0.35) brightness(0.85); }
+.tf-frame figcaption { font-family: var(--font-title); font-weight: 600; font-size: 13px; color: #2a1606; text-align: center; line-height: 22px; }
+#title-screen .title-inner { position: relative; z-index: 2; max-width: 680px; margin-bottom: 9vh; }
+.title-plaque { padding: 26px 40px 22px; border-radius: 16px; background: rgba(24, 12, 6, 0.82);
+  border: 3px solid #d9b25a; box-shadow: 0 0 0 6px rgba(60, 30, 10, 0.9), 0 0 0 8px #8a6424, 0 20px 50px rgba(0, 0, 0, 0.6); }
+.title-plaque h1 { animation: titleGlow 4s ease-in-out infinite; }
+@keyframes titleGlow { 50% { text-shadow: 0 5px 0 #6e1a28, 0 9px 0 #000a, 0 0 26px rgba(255, 210, 120, 0.45); } }
+.ticket { display: inline-flex; align-items: stretch; margin: 4px 0 14px; padding: 0; border: 0; cursor: pointer; font: inherit;
+  filter: drop-shadow(0 6px 0 #0009); transition: transform 0.15s; animation: ticketPulse 2.2s ease-in-out infinite; }
+.ticket:hover { transform: translateY(-3px) rotate(-1deg) scale(1.03); animation-play-state: paused; }
+.ticket:active { transform: translateY(1px) scale(0.98); }
+.ticket:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+@keyframes ticketPulse { 50% { transform: scale(1.035); } }
+.ticket-stub { writing-mode: vertical-rl; transform: rotate(180deg); padding: 10px 8px; background: #b81e24; color: #ffe2a0;
+  font-family: var(--font-title); font-weight: 600; letter-spacing: 0.15em; font-size: 12px; border-radius: 0 10px 10px 0;
+  border-left: 3px dashed #ffe2a0; }
+.ticket-main { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 12px 30px; text-align: left;
+  background: linear-gradient(135deg, #ffe7a8, #e0b04a); color: #2a1606; border-radius: 10px 0 0 10px; }
+.ticket-main b { font-family: var(--font-title); font-weight: 600; font-size: 1.75em; line-height: 1.1; }
+.ticket-main small { font-size: 0.92em; font-weight: 600; opacity: 0.8; }
+.ticket.torn .ticket-stub { transform: rotate(180deg) translateX(-30px) rotate(-20deg); opacity: 0; transition: 0.4s; }
+.title-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 18px; color: #e8d2a0; font-size: 0.95em; font-weight: 600; }
+.title-meta span { background: rgba(255, 226, 160, 0.08); border: 1px solid rgba(217, 178, 90, 0.35); padding: 3px 10px; border-radius: 99px; }
+.title-kernel { position: absolute; right: 5%; bottom: 17%; z-index: 2; display: flex; flex-direction: column; align-items: center; animation: kernelHop 1.6s ease-in-out infinite; }
+.title-kernel img { width: 96px; filter: drop-shadow(0 8px 6px #0009); }
+.tk-bubble { background: #f4ecd8; color: #2a1a10; font-family: var(--font-title); font-weight: 600; padding: 8px 12px; border-radius: 12px; margin-bottom: 8px; position: relative; font-size: 15px; }
+.tk-bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-top-color: #f4ecd8; border-bottom: 0; }
+@keyframes kernelHop { 50% { transform: translateY(-8px); } }
+@media (max-width: 760px) { .title-kernel, .title-sconce { display: none; } .title-plaque { padding: 18px; } }
+
+/* ---------- Succès ---------- */
+.success-pop { position: fixed; top: 18px; left: 50%; z-index: 62; display: flex; align-items: center; gap: 14px; min-width: 340px;
+  padding: 12px 20px 12px 14px; border-radius: 14px; background: linear-gradient(135deg, #2a1606, #4a2a10); border: 2px solid #ffd24a;
+  box-shadow: 0 0 0 4px #0008, 0 0 30px rgba(255, 210, 74, 0.45); transform: translate(-50%, -140%); transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); pointer-events: none; }
+.success-pop.in { transform: translate(-50%, 0); }
+.sp-icon { font-size: 40px; filter: drop-shadow(0 3px 0 #000a); }
+.sp-kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd24a; font-weight: 800; }
+.sp-name { font-family: var(--font-title); font-weight: 600; font-size: 22px; color: #fff3d6; }
+.sp-reward { font-size: 14px; color: #ffe2a0; font-weight: 600; }
+.success-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.success-card { display: flex; gap: 12px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 226, 160, 0.18); }
+.success-card.done { background: linear-gradient(135deg, rgba(255, 210, 74, 0.18), rgba(255, 210, 74, 0.05)); border-color: #d9b25a; }
+.sc-icon { font-size: 30px; width: 40px; text-align: center; }
+.success-card:not(.done) .sc-icon { filter: grayscale(1); opacity: 0.6; }
+.sc-name { font-family: var(--font-title); font-weight: 600; font-size: 1.12em; color: #ffe2a0; }
+.sc-desc { font-size: 0.95em; margin: 2px 0 6px; }
+.sc-run { margin-bottom: 6px; }
+.sc-bar { position: relative; height: 16px; border-radius: 99px; background: rgba(0, 0, 0, 0.4); overflow: hidden; margin-bottom: 6px; }
+.sc-bar > div { height: 100%; background: linear-gradient(90deg, #d9b25a, #ffd24a); }
+.sc-bar > span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 16px; font-weight: 800; color: #fff; text-shadow: 0 1px 0 #000; }
+.sc-reward { font-size: 0.9em; font-weight: 700; color: #ffd24a; }
+
+/* ---------- Salle des remerciements : bulles ---------- */
+#thanks-bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 8; }
+.thanks-bubble { position: absolute; left: 0; top: 0; width: 184px; padding: 8px 12px 10px; border-radius: 12px; text-align: center;
+  background: #fbf3df; color: #2a1a10; border: 3px solid var(--accent); box-shadow: 0 4px 0 #0008; transition: opacity 0.4s; opacity: 0; }
+.thanks-bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--accent); border-bottom: 0; }
+.thanks-bubble.high { margin-top: -86px; }
+.thanks-bubble.high::before { content: ''; position: absolute; left: 50%; top: 100%; width: 3px; height: 86px; margin-left: -1.5px; background: var(--accent); opacity: 0.7; }
+.thanks-bubble.near { z-index: 2; box-shadow: 0 0 0 3px #fff, 0 6px 0 #0008; }
+.tb-name { font-family: var(--font-title); font-weight: 600; font-size: 15px; color: #6e1a28; }
+.tb-msg { font-size: 14.5px; font-weight: 700; line-height: 1.3; }
+.thanks-long { font-size: 1.15em; line-height: 1.6; }
+#title-screen .title-sub { text-transform: none; letter-spacing: 0.08em; font-size: 1.05em; }
+#title-screen .title-inner { margin-bottom: 15vh; }
+#title-screen .title-plaque { padding-top: 20px; padding-bottom: 18px; }
+#title-screen .title-plaque h1 { margin: 0.12em 0; }
+.thanks-title { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; padding: 8px 26px 10px; border-radius: 14px;
+  background: rgba(110, 26, 40, 0.92); border: 3px solid #d9b25a; box-shadow: 0 5px 0 #0008; animation: thanksTitleIn 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.thanks-title b { display: block; font-family: var(--font-title); font-weight: 600; font-size: 30px; color: #ffe2a0; text-shadow: 0 3px 0 #000a; }
+.thanks-title span { font-size: 14px; font-weight: 700; color: #f4dca8; }
+@keyframes thanksTitleIn { from { transform: translate(-50%, -120%); } }

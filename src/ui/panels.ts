@@ -7,6 +7,7 @@ import { getHat, hatCanvas, HATS, RARITY_COLOR } from '../data/hats';
 import { SHOP_ITEMS } from '../data/shopItems';
 import { ARMORS, getArmor, getWeapon, WEAPONS, type Weapon } from '../data/equipment';
 import { BOSSES } from '../data/bosses';
+import { getSuccess } from '../data/successes';
 import type { Achievement } from '../data/types';
 import { achievementImageUrl } from '../render/textures';
 import { h } from './dom';
@@ -30,6 +31,7 @@ export function exhibitPanel(ui: UI, a: Achievement, extra: string | null, gaine
 function unlockLabel(c: Cosmetic): string {
   if (c.unlock.type === 'ptc') return `Acheter ${c.unlock.price} PTC`;
   if (c.unlock.type === 'boss') return `🔒 Battre ${BOSSES[c.unlock.boss]?.name ?? 'un boss'}`;
+  if (c.unlock.type === 'success') return `🏆 Succès « ${getSuccess(c.unlock.success)?.name ?? '?'} »`;
   return '';
 }
 
@@ -135,6 +137,7 @@ export function wardrobePanel(ui: UI, store: Store, apply: () => void, preview?:
       btn.addEventListener('click', () => {
         if (!owned) {
           if (c.unlock.type === 'secret') { ui.toast(hat ? 'Chapeau secret : trouvez-le dans le musée !' : 'Secret : les vrais joueurs connaissent le code…', 'bad'); return; }
+          if (c.unlock.type === 'success') { ui.toast(`Récompense du succès « ${getSuccess(c.unlock.success)?.name ?? '?'} »`, 'bad'); return; }
           if (c.unlock.type !== 'ptc') { ui.toast('Se débloque en battant un boss.', 'bad'); return; }
           if (!store.spendPtc(c.unlock.price)) { ui.toast('Pas assez de PTC.', 'bad'); return; }
           store.data.owned.push(c.id);
@@ -194,7 +197,7 @@ export function shopPanel(ui: UI, store: Store, nextRoom: number): void {
     const btn = h('button', { class: 'btn primary', text: label ?? (poor ? `Il manque ${price - store.data.ptc} PTC` : 'Acheter') }) as HTMLButtonElement;
     btn.disabled = disabled || poor;
     btn.addEventListener('click', () => {
-      if (!store.spendPtc(price)) return;
+      if (!store.shopBuy(price)) return;
       onBuy();
       store.save();
       audio.sfx('coin');
@@ -305,7 +308,7 @@ export const CONTROLS_HTML = `
 <li><b>E</b> : inspecter / interagir</li>
 <li><b>Flèches</b> : tirer (combat de boss)</li>
 <li><b>T</b> : utiliser la Boussole à cartes (aile Collecte)</li>
-<li><b>I</b> : inventaire (armes, armures, objets)</li>
+<li><b>I</b> : inventaire (armes, armures, objets) · <b>U</b> : succès</li>
 <li><b>Espace</b> (maintenir) : bouclier · <b>1–5</b> : changer d'arme · <b>B</b> : bandage (combat de boss)</li>
 <li><b>M</b> : musique on/off</li>
 <li><b>Échap</b> : menu / fermer une fenêtre</li>

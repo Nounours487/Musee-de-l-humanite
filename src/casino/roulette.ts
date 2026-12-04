@@ -80,7 +80,7 @@ export const roulette: CasinoGame = {
     };
     const place = (id: string) => {
       if (spinning) return;
-      if (!store.spendPtc(chip)) { say.textContent = 'Désolé, vous n’avez plus assez de jetons…'; return; }
+      if (!store.bet(chip)) { say.textContent = 'Désolé, vous n’avez plus assez de jetons…'; return; }
       bets.set(id, (bets.get(id) ?? 0) + chip);
       audio.sfx('coin');
       refresh();

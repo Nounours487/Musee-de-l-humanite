@@ -178,7 +178,7 @@ export function buildSecretRoom(game: GameApi): SceneHandle {
 
   const interactables: Interactable[] = [
     { pos: V(1.0, -4.0), radius: 1.2, label: () => (chestOpen() ? 'E : Coffre (ouvert)' : 'E : Examiner le coffre'), action: openChest },
-    { pos: V(-HALF + 1.6, 1.4), radius: 1.2, label: 'E : Allumer le vieil ordinateur', action: () => game.ui.alert('💾 KPS-OS v0.1', '<pre class="terminal">&gt; whoami\nvisiteur_curieux\n&gt; ls /secret\nchapeaux.txt  credits.txt  pingouin.png\n&gt; cat credits.txt\n« 40 niveaux de l\'humanité »\nRéalisé par Kernel Panic Systems\npendant la Nuit de l\'Info 2026.\n&gt; cat chapeaux.txt\n10 chapeaux sont cachés dans le musée.\nRegardez derrière les présentoirs, les bancs,\nles tables… et même à l\'envers.</pre>', 'Éteindre') },
+    { pos: V(-HALF + 1.6, 1.4), radius: 1.2, label: 'E : Allumer le vieil ordinateur', action: () => game.ui.alert('💾 PLeutre-OS v0.1', '<pre class="terminal">&gt; whoami\nvisiteur_curieux\n&gt; ls /secret\nchapeaux.txt  credits.txt  pingouin.png\n&gt; cat credits.txt\n« 40 niveaux de l\'humanité »\nRéalisé par Cyber PLeutre\npendant la Nuit de l\'Info 2026.\n&gt; cat chapeaux.txt\n10 chapeaux sont cachés dans le musée.\nRegardez derrière les présentoirs, les bancs,\nles tables… et même à l\'envers.</pre>', 'Éteindre') },
     { pos: V(3.6, -0.7), radius: 1.2, label: 'E : Admirer la statue dorée', action: async () => {
       if (!store.data.introsSeen.includes(FLAG_REWARD)) {
         store.data.introsSeen.push(FLAG_REWARD);

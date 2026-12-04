@@ -86,7 +86,7 @@ export function buildHub(game: GameApi): SceneHandle {
       await penguinTalk(game.ui, (i) => { if (!store.data.introsSeen.includes(100 + i)) { store.data.introsSeen.push(100 + i); store.save(); } });
       const heard = TOPICS.every((_, i) => store.data.introsSeen.includes(100 + i));
       if (heard && !store.data.owned.includes('hat-pingouin')) {
-        await penguinSay(game.ui, ['Vous m’avez écouté parler de <b>tout</b> ! Personne n’avait jamais fait ça… 🥹', 'Tenez, un petit cadeau de la part de Kernel Panic Systems : mon bonnet porte-bonheur !']);
+        await penguinSay(game.ui, ['Vous m’avez écouté parler de <b>tout</b> ! Personne n’avait jamais fait ça… 🥹', 'Tenez, un petit cadeau de la part de Cyber PLeutre : mon bonnet porte-bonheur !']);
         grantHat(game, 'hat-pingouin');
       }
     } },

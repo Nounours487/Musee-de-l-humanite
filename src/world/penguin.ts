@@ -6,7 +6,7 @@ import { BILLBOARD_Y } from '../render/engine';
 import { h } from '../ui/dom';
 import type { UI } from '../ui/ui';
 
-/** Mascotte du musée : le pingouin de Kernel Panic Systems. */
+/** Mascotte du musée : le pingouin de Cyber PLeutre. */
 export const PENGUIN_NAME = 'Kernel, le pingouin';
 const IMG = () => import.meta.env.BASE_URL + 'assets/pingouin.png';
 
@@ -75,7 +75,7 @@ export function penguinSay(ui: UI, pages: string[], title = PENGUIN_NAME): Promi
 /** Les 10 sujets de conversation du Hall. */
 export const TOPICS: { label: string; pages: string[] }[] = [
   { label: '🏛️ Où suis-je ?', pages: [
-    "Bienvenue au musée <b>« 40 niveaux de l'humanité »</b> ! Je suis Kernel, le pingouin de Kernel Panic Systems, et je serai votre guide.",
+    "Bienvenue au musée <b>« 40 niveaux de l'humanité »</b> ! Je suis Kernel, le pingouin de Cyber PLeutre, et je serai votre guide.",
     "Ici sont exposées les plus belles réussites de l'Humanité, de <b>2006 à 2046</b>. Mais attention : vos souvenirs du futur s'effacent… Il va falloir les reconstruire, salle après salle !",
   ] },
   { label: '🎮 Les commandes', pages: [

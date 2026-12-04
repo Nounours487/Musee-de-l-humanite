@@ -29,7 +29,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 
 ## Déroulement
 
-- **Hall (Hub)** : point d'apparition. **Kernel, le pingouin** (mascotte KPS) accueille le joueur et répond sur 10 sujets. Armoire = **vestiaire**, grande porte = lancer/reprendre la visite, petite porte = mémo des commandes.
+- **Hall (Hub)** : point d'apparition. **Kernel, le pingouin** (mascotte Cyber PLeutre) accueille le joueur et répond sur 10 sujets. Armoire = **vestiaire**, grande porte = lancer/reprendre la visite, petite porte = mémo des commandes.
 - **41 salles, une par année de 2006 à 2046**, 5 réussites chacune (205 au total, importées du PDF). Le numéro de salle et l'année sont affichés en haut à gauche.
 - **8 ailes**, chacune avec sa mécanique ; la première salle de chaque aile est un **checkpoint** où le pingouin explique la nouvelle règle. Un échec renvoie au checkpoint.
 - **4 gardiens** (arène séparée, combat façon *The Binding of Isaac*, une phase) après les salles 10, 20, 30 et 41, puis **casino** et **boutique**.
@@ -39,7 +39,7 @@ Le workflow `.github/workflows/deploy.yml` déploie le jeu sur GitHub Pages à c
 - **Salle 2013** : décor spécial « l'année Snowden » (caméras qui suivent le joueur, écrans d'interception, dossiers classifiés) et 5 portraits d'Edward Snowden (`public/assets/room2013/portrait-1..5.jpg`). Le sol reprend le dallage « hacker vert » de l'arène du boss Snowden (`hackerFloor` dans `src/boss/arenaDecor.ts`).
 - **Combat** : chaque coup de boss retire un demi-cœur ; **Espace** (maintenir) lève un bouclier qui pare les projectiles (jauge de 2 s, recharge en 4 s, pas de tir pendant la garde).
 - **Boutique** tenue par **Marcel**, le vendeur (derrière son comptoir, il salue quand on approche).
-- **Secrets** : une **trappe** sous le tapis à bosse du Hall mène à la **Salle -1** (cave secrète : statue dorée de Kernel +50 PTC, ordinateur KPS-OS, caisses à fouiller, coffre à code). La **Salle 6** (2011) est entièrement **à l'envers**.
+- **Secrets** : une **trappe** sous le tapis à bosse du Hall mène à la **Salle -1** (cave secrète : statue dorée de Kernel +50 PTC, ordinateur PLeutre-OS, caisses à fouiller, coffre à code). La **Salle 6** (2011) est entièrement **à l'envers**.
 - **10 chapeaux secrets** (Commun → Légendaire) cachés dans le musée ; une fois trouvés, ils s'ajoutent au vestiaire (liste : `src/data/hats.ts`, cachettes : `src/world/hats.ts`).
 - **PTC (Pleutre-Coins)** : +1 par réussite inspectée (la première fois), +5 par porte franchie, une récompense par boss, et le casino.
 
@@ -76,8 +76,29 @@ Chaque attaque spéciale affiche d'abord un avertissement (ligne ou cercle rouge
 Tapez **`zszsqdqdba`** (ou ↑ ↓ ↑ ↓ ← → ← → B A) n'importe où hors d'un champ de texte (`src/world/konami.ts`) :
 - bandeau « CODE SECRET ! » et pluie de pièces PTC, glyphes et confettis 8-bit ;
 - message de Kernel ;
-- la première fois : +100 PTC et l'**Aura 8-bit** (secrète, couleurs qui clignotent façon console) débloquée et portée ;
+- la première fois : succès « Rétro-gamer » (+100 PTC et l'**Aura 8-bit**, couleurs qui clignotent façon console, portée tout de suite) ;
 - à chaque fois : bascule du **mode rétro** (lignes de balayage d'écran cathodique, couleurs plus vives).
+
+### Écran de connexion
+Façade du musée la nuit (murs vert et bordeaux, lambris, appliques, poussière dorée), frise des 41 années qui défile, Kernel qui fait signe. On entre **uniquement en cliquant** sur le billet « ▶ Cliquer pour jouer ».
+
+### Succès (touche U, menu Échap, livre d'or de la salle de fin)
+Notification animée au déblocage ; récompenses versées directement (aucune n'exige le shop ni le casino). Code : `src/data/successes.ts`, `src/world/successes.ts`.
+| Succès | Condition | Récompense |
+|---|---|---|
+| 🏛️ Le musée est sauvé | finir le jeu une fois | +150 PTC · Sweat du conservateur |
+| 🧘 Fait main | finir sans aucun achat chez Marcel (shop) | +120 PTC · Aura de l'ascète |
+| 🎲 Joueur prudent | finir sans aucune mise au casino | +120 PTC · Sweat bordeaux « joueur prudent » |
+| 👑 Collectionneur | posséder tous les cosmétiques du vestiaire | +300 PTC · Aura du collectionneur |
+| 🕹️ Rétro-gamer | taper le code `zszsqdqdba` | +100 PTC · Aura 8-bit |
+| 🎩 Chasseur de chapeaux | trouver les 10 chapeaux cachés | +100 PTC |
+| 🕯️ Sous le tapis | découvrir la Salle -1 | +40 PTC |
+| ⚔️ Gardien des gardiens | vaincre les 4 gardiens | +80 PTC |
+
+Le suivi « sans shop / sans casino » repart à zéro à chaque nouvelle partie.
+
+### Salle des remerciements (fin du jeu)
+Après la dernière salle : bannière, guirlandes, confettis, tapis rouge, appliques. Six personnages en arc remercient le joueur avec des bulles de texte nettes (Edward Snowden, Marcel le vendeur, Kernel, le croupier, le Hacker, le Robot Chevalier) ; E pour un message plus long. Un livre d'or affiche les succès, la porte ramène au Hall pour une nouvelle visite.
 
 ### Personnages jouables (onglet « Personnages » du vestiaire)
 | Personnage | Apparence | Bonus | Déblocage |

@@ -40,7 +40,7 @@ export const timeWheel: CasinoGame = {
     const refresh = () => (wallet.textContent = `💰 ${store.data.ptc} PTC`);
     const spin = (bet: number) => {
       if (spinning) return;
-      if (!store.spendPtc(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
+      if (!store.bet(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
       spinning = true; refresh();
       const target = Math.floor(Math.random() * SEGMENTS.length);
       const start = rot;

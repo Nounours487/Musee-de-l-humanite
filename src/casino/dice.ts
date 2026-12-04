@@ -33,7 +33,7 @@ export const dice: CasinoGame = {
     }));
     const play = (choice: typeof BETS[number]) => {
       if (rolling) return;
-      if (!store.spendPtc(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
+      if (!store.bet(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
       rolling = true; refresh();
       const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6);
       let n = 0;

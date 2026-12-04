@@ -33,7 +33,7 @@ export const slotMachine: CasinoGame = {
     let spinning = false;
     const spin = (bet: number) => {
       if (spinning) return;
-      if (!store.spendPtc(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
+      if (!store.bet(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
       spinning = true;
       refresh();
       const result = [roll(), roll(), roll()];

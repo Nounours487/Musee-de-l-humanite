@@ -33,6 +33,10 @@ export interface SaveData {
   weapon: string;
   armors: string[];
   armor: string;
+  /** Succès débloqués (ids, voir data/successes.ts) */
+  successes: string[];
+  /** Suivi de la partie en cours, pour les succès « sans shop » / « sans casino » */
+  run: { shop: boolean; casino: boolean };
 }
 
 function fresh(): SaveData {
@@ -58,6 +62,8 @@ function fresh(): SaveData {
     weapon: 'pistolet',
     armors: ['aucune'],
     armor: 'aucune',
+    successes: [],
+    run: { shop: false, casino: false },
   };
 }
 
@@ -75,7 +81,11 @@ export class Store {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as SaveData;
-        if (parsed.version === 1) this.data = { ...fresh(), ...parsed };
+        if (parsed.version === 1) {
+          this.data = { ...fresh(), ...parsed };
+          // ancienne sauvegarde en cours de partie : on ne sait pas si le shop / casino ont servi → prudence
+          if (!parsed.run) this.data.run = { shop: this.hasProgress(), casino: this.hasProgress() };
+        }
       }
     } catch {
       /* sauvegarde corrompue : on repart de zéro */
@@ -111,6 +121,22 @@ export class Store {
     this.data.ptc += real;
     this.save();
     return real;
+  }
+
+  /** Achat chez Marcel (shop) : compte pour le succès « sans shop ». */
+  shopBuy(amount: number): boolean {
+    if (!this.spendPtc(amount)) return false;
+    this.data.run.shop = true;
+    this.save();
+    return true;
+  }
+
+  /** Mise au casino : compte pour le succès « sans casino ». */
+  bet(amount: number): boolean {
+    if (!this.spendPtc(amount)) return false;
+    this.data.run.casino = true;
+    this.save();
+    return true;
   }
 
   spendPtc(amount: number): boolean {

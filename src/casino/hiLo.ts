@@ -44,7 +44,7 @@ export const hiLo: CasinoGame = {
       }
     };
     const start = (bet: number) => {
-      if (!store.spendPtc(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
+      if (!store.bet(bet)) { fb.textContent = 'Pas assez de PTC !'; fb.className = 'feedback bad'; return; }
       pot = bet; streak = 0;
       current = draw();
       cardBox.replaceChildren(card(current));

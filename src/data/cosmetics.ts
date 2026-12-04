@@ -10,7 +10,7 @@ export interface Cosmetic {
   name: string;
   /** Couleur (teinte du sweat ou de l'aura). 'rainbow' = animée */
   color: string;
-  unlock: { type: 'free' } | { type: 'ptc'; price: number } | { type: 'boss'; boss: number } | { type: 'secret' };
+  unlock: { type: 'free' } | { type: 'ptc'; price: number } | { type: 'boss'; boss: number } | { type: 'secret' } | { type: 'success'; success: string };
 }
 
 export const COSMETICS: Cosmetic[] = [
@@ -21,6 +21,8 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'hoodie-or', slot: 'hoodie', name: 'Sweat doré', color: '#e0b02a', unlock: { type: 'ptc', price: 70 } },
   { id: 'hoodie-violet', slot: 'hoodie', name: 'Sweat violet', color: '#7b3ac8', unlock: { type: 'boss', boss: 0 } },
   { id: 'hoodie-noir', slot: 'hoodie', name: 'Sweat noir', color: '#26262e', unlock: { type: 'boss', boss: 1 } },
+  { id: 'hoodie-conservateur', slot: 'hoodie', name: 'Sweat du conservateur', color: '#1f6b5a', unlock: { type: 'success', success: 'fin' } },
+  { id: 'hoodie-prudent', slot: 'hoodie', name: 'Sweat bordeaux « joueur prudent »', color: '#7a1626', unlock: { type: 'success', success: 'sans-casino' } },
   { id: 'hoodie-arcenciel', slot: 'hoodie', name: 'Sweat arc-en-ciel', color: 'rainbow', unlock: { type: 'boss', boss: 3 } },
   { id: 'aura-aucune', slot: 'aura', name: 'Pas d’aura', color: 'none', unlock: { type: 'free' } },
   { id: 'aura-bleue', slot: 'aura', name: 'Aura bleue', color: '#4ab8ff', unlock: { type: 'free' } },
@@ -30,7 +32,10 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'aura-flamme', slot: 'aura', name: 'Aura de flammes', color: '#ff6a1a', unlock: { type: 'ptc', price: 60 } },
   { id: 'aura-arcenciel', slot: 'aura', name: 'Aura arc-en-ciel', color: 'rainbow', unlock: { type: 'ptc', price: 150 } },
   // easter egg : se débloque avec le code secret (zszsqdqdba / ↑↓↑↓←→←→BA)
-  { id: 'aura-konami', slot: 'aura', name: 'Aura 8-bit', color: 'konami', unlock: { type: 'secret' } },
+  { id: 'aura-konami', slot: 'aura', name: 'Aura 8-bit', color: 'konami', unlock: { type: 'success', success: 'konami' } },
+  // récompenses de succès (accordées directement, sans passer par le shop ni le casino)
+  { id: 'aura-ascete', slot: 'aura', name: 'Aura de l’ascète', color: '#f4eed8', unlock: { type: 'success', success: 'sans-shop' } },
+  { id: 'aura-collection', slot: 'aura', name: 'Aura du collectionneur', color: '#c08aff', unlock: { type: 'success', success: 'collection' } },
   // Skins : changent tout le corps (voir skins.ts)
   ...SKINS.map((k, i): Cosmetic => ({ id: k.id, slot: 'skin', name: k.name, color: k.swatch,
     unlock: i === 0 ? { type: 'free' } : { type: 'ptc', price: [0, 40, 50, 70, 60, 80, 90, 100, 120][i] ?? 80 } })),
@@ -44,3 +49,5 @@ export const COSMETICS: Cosmetic[] = [
 ];
 
 export const getCosmetic = (id: string) => COSMETICS.find((c) => c.id === id);
+/** Cosmétiques qui comptent pour le succès « Collectionneur » (hors récompenses de succès). */
+export const COLLECTIBLE = COSMETICS.filter((c) => c.unlock.type !== 'success');

@@ -69,7 +69,7 @@ export const HATS: HatDef[] = [
     draw: (c) => { const p = painter(c); p('#1a1a1a', 2, 12, 28, 7); p('#1a1a1a', 8, 7, 16, 6); p('#d9b25a', 2, 18, 28, 1); p('#fff', 14, 11, 4, 3); p('#111', 15, 12, 1, 1); p('#111', 16, 12, 1, 1); } },
   { id: 'hat-couronne', name: 'Couronne dorée', rarity: 'Légendaire', hint: 'Un coffre verrouillé attend son code, quelque part sous vos pieds.',
     draw: (c) => { const p = painter(c); p('#e0b02a', 5, 12, 22, 9); for (const x of [5, 12, 19, 25]) p('#ffd24a', x, 6, 3, 7); p('#b81e24', 9, 15, 3, 3); p('#2a6ac8', 15, 15, 3, 3); p('#2f9a3c', 21, 15, 3, 3); p('#fff4b0', 6, 13, 20, 1); } },
-  { id: 'hat-pingouin', name: 'Bonnet pingouin KPS', rarity: 'Légendaire', hint: 'Kernel offre un cadeau à qui l’écoute vraiment (tous ses sujets).',
+  { id: 'hat-pingouin', name: 'Bonnet pingouin Cyber PLeutre', rarity: 'Légendaire', hint: 'Kernel offre un cadeau à qui l’écoute vraiment (tous ses sujets).',
     draw: (c) => { const p = painter(c); p('#111', 6, 5, 20, 16); p('#f4f0e6', 10, 10, 12, 10); p('#111', 12, 12, 2, 2); p('#111', 18, 12, 2, 2); p('#f0a020', 14, 15, 4, 2); p('#3a6ac8', 6, 19, 20, 3); p('#c82a2a', 6, 21, 20, 1); } },
 ];
 
